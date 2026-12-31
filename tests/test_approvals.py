@@ -67,6 +67,8 @@ def test_arguments_hash_is_order_independent() -> None:
         ({"approver": ""}, "names no approver"),
         ({"ttl": 0}, "no usable lifetime"),
         ({"ttl": "300"}, "no usable lifetime"),
+        ({"ttl": True}, "no usable lifetime"),
+        ({"ttl": False}, "no usable lifetime"),
     ],
 )
 def test_bad_records_are_rejected(overrides: dict[str, Any], match: str) -> None:

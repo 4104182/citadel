@@ -53,7 +53,7 @@ def validate_approval(
     if record.get("args_hash") != arguments_hash(arguments):
         raise IdentityError("approval does not match these arguments")
     ttl = record.get("ttl")
-    if not isinstance(ttl, int) or ttl <= 0:
+    if isinstance(ttl, bool) or not isinstance(ttl, int) or ttl <= 0:
         raise IdentityError("approval has no usable lifetime")
     if (time.time() if now is None else now) > created_at + ttl:
         raise IdentityError("approval expired")
