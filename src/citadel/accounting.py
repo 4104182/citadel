@@ -8,6 +8,7 @@ re-exports them, so the loop and the tests keep their import.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Literal
 
@@ -61,10 +62,9 @@ class Budget:
             return f"steps={steps} > max_steps={self.max_steps}"
         if usage.total > self.max_tokens:
             return f"tokens={usage.total} > max_tokens={self.max_tokens}"
-        if (
-            self.max_cost_usd is not None
-            and usage.cost_usd is not None
-            and usage.cost_usd > self.max_cost_usd
-        ):
-            return f"cost={usage.cost_usd:.6f} > max_cost_usd={self.max_cost_usd}"
+        if self.max_cost_usd is not None and usage.cost_usd is not None:
+            if not math.isfinite(usage.cost_usd):
+                return f"cost={usage.cost_usd} is not finite"
+            if usage.cost_usd > self.max_cost_usd:
+                return f"cost={usage.cost_usd:.6f} > max_cost_usd={self.max_cost_usd}"
         return None
