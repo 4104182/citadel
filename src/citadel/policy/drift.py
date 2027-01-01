@@ -125,13 +125,13 @@ def _strip_defaults(value: Any) -> Any:
     if isinstance(value, list):
         return sorted(
             (_strip_defaults(item) for item in value),
-            key=lambda item: json.dumps(item, sort_keys=True),
+            key=lambda item: json.dumps(item, sort_keys=True, allow_nan=False),
         )
     return value
 
 
 def _canonical(value: Any) -> str:
-    return json.dumps(_strip_defaults(value), sort_keys=True, separators=(",", ":"))
+    return json.dumps(_strip_defaults(value), sort_keys=True, separators=(",", ":"), allow_nan=False)
 
 
 def model_problems(committed: dict[str, Any], loaded: dict[str, Any]) -> tuple[str, ...]:

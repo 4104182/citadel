@@ -268,7 +268,7 @@ def idempotency_key(call: ToolCall) -> str:
         {"tool": call.tool, "arguments": call.arguments},
         sort_keys=True,
         separators=(",", ":"),
-    )
+     allow_nan=False)
     digest = hashlib.sha256(payload.encode()).hexdigest()
     return f"{call.run_id}:{call.tool}:{digest}"
 
@@ -356,7 +356,7 @@ class ToolActivities:
             # and neither persist nor ask when the detector cannot answer.
             try:
                 dlp.gate(
-                    json.dumps(call.arguments, ensure_ascii=False),
+                    json.dumps(call.arguments, ensure_ascii=False, allow_nan=False),
                     surface="input",
                     analyzer_url=DLP_URL,
                 )
@@ -459,7 +459,7 @@ class ToolActivities:
         with tenant_connection(self._dsn, call.tenant_id) as conn:
             conn.execute(
                 "UPDATE tool_calls SET status = %s, result = %s WHERE idempotency_key = %s",
-                (result.status, json.dumps(result.output), key),
+                (result.status, json.dumps(result.output, allow_nan=False), key),
             )
         return result
 
@@ -476,7 +476,7 @@ class ToolActivities:
         """
         if not result.output:
             return None, None, "absent"
-        text = json.dumps(result.output, ensure_ascii=False)
+        text = json.dumps(result.output, ensure_ascii=False, allow_nan=False)
         if len(text.encode("utf-8")) > EVENT_OUTPUT_LIMIT:
             return None, None, "too_large"
         try:
@@ -565,7 +565,7 @@ class ToolActivities:
         """
         try:
             text, report = dlp.gate(
-                json.dumps(call.arguments, ensure_ascii=False),
+                json.dumps(call.arguments, ensure_ascii=False, allow_nan=False),
                 surface="record",
                 analyzer_url=DLP_URL,
             )
@@ -641,7 +641,7 @@ class ToolActivities:
         )
 
     def _web_input(self, call: ToolCall) -> ToolResult | None:
-        raw_arguments = json.dumps(call.arguments, ensure_ascii=False)
+        raw_arguments = json.dumps(call.arguments, ensure_ascii=False, allow_nan=False)
         try:
             _, report = dlp.gate(raw_arguments, surface="input", analyzer_url=DLP_URL)
         except dlp.DlpBlocked as exc:
@@ -752,7 +752,7 @@ class ToolActivities:
     def _diff_payload(self, call: ToolCall) -> Any:
         body = json.dumps(
             {"run_id": call.run_id, "tool": call.tool, "workflow_id": call.workflow_id}
-        ).encode()
+        , allow_nan=False).encode()
         request = Request(
             f"{self._operator_url}/diff",
             data=body,
@@ -780,7 +780,7 @@ class ToolActivities:
                 "arguments": call.arguments,
                 "approval_ref": call.approval_ref,
             }
-        ).encode()
+        , allow_nan=False).encode()
         # The operator resolves the approval under the tenant the token claims;
         # a body without the credential is refused with 401 before anything runs.
         headers = {"Authorization": f"Bearer {call.run_token}"}
@@ -798,7 +798,7 @@ class ToolActivities:
                 "tool": call.tool,
                 "arguments": call.arguments,
             }
-        ).encode()
+        , allow_nan=False).encode()
         headers = {"Authorization": f"Bearer {call.run_token}"}
         return self._post(f"{self._runner_url}/execute", body, call, headers=headers)
 

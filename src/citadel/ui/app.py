@@ -543,7 +543,7 @@ def create_app(
     def _decide_api(token: str, payload: dict[str, Any]) -> tuple[int, str]:
         request = urllib.request.Request(
             f"{_api()}/approvals",
-            data=json.dumps(payload).encode(),
+            data=json.dumps(payload, allow_nan=False).encode(),
             headers={"Content-Type": "application/json", "Authorization": f"Bearer {token}"},
             method="POST",
         )
@@ -831,7 +831,7 @@ def create_app(
         # nosemgrep: python.django.security.injection.raw-html-format.raw-html-format
         body += (
             "<h2>Arguments</h2>"
-            + f"<pre>{_esc(json.dumps(row['arguments'], indent=2, sort_keys=True))}</pre>"
+            + f"<pre>{_esc(json.dumps(row['arguments'], indent=2, sort_keys=True, allow_nan=False))}</pre>"
         )
         if can_decide:
             csrf = _esc(session.get("csrf", ""))

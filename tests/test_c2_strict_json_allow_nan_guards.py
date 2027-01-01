@@ -1,0 +1,40 @@
+import ast
+import unittest
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+TARGET_FILES = (
+    REPO_ROOT / "src" / "citadel" / "workflows" / "activities.py",
+    REPO_ROOT / "src" / "citadel" / "evals" / "online.py",
+    REPO_ROOT / "scripts" / "build-calibration-sample.py",
+    REPO_ROOT / "scripts" / "read-eval-samples.py",
+    REPO_ROOT / "src" / "citadel" / "approval_requests.py",
+    REPO_ROOT / "src" / "citadel" / "policy" / "drift.py",
+    REPO_ROOT / "src" / "citadel" / "ui" / "app.py",
+)
+
+
+class CitadelStrictJsonAllowNanTests(unittest.TestCase):
+    def test_target_files_disallow_nan(self):
+        violations = []
+        for path in TARGET_FILES:
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            for node in ast.walk(tree):
+                if (
+                    isinstance(node, ast.Call)
+                    and isinstance(node.func, ast.Attribute)
+                    and isinstance(node.func.value, ast.Name)
+                    and node.func.value.id == "json"
+                    and node.func.attr in ("dump", "dumps")
+                ):
+                    kws = {k.arg: k.value for k in node.keywords if k.arg is not None}
+                    if "allow_nan" not in kws or not (
+                        isinstance(kws["allow_nan"], ast.Constant) and kws["allow_nan"].value is False
+                    ):
+                        rel = path.relative_to(REPO_ROOT)
+                        violations.append(f"{rel}:{node.lineno}: json.{node.func.attr}")
+        self.assertEqual(violations, [], f"Missing allow_nan=False: {violations}")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -420,7 +420,7 @@ def _restamped(call: dict[str, Any], attempt: int) -> dict[str, Any]:
     ledger recorded and an attempt it did not are different events, and an audit trail
     with one id for three attempts is a trail that cannot be read.
     """
-    copy = json.loads(json.dumps(call), parse_constant=_reject_json_constant)
+    copy = json.loads(json.dumps(call, allow_nan=False), parse_constant=_reject_json_constant)
     copy["audit_id"] = f"{call.get('audit_id', 'audit')}-retry{attempt}"
     copy["status"] = "failed"
     return copy
@@ -428,7 +428,7 @@ def _restamped(call: dict[str, Any], attempt: int) -> dict[str, Any]:
 
 def _apply(base_case: dict[str, Any], edit: dict[str, Any]) -> list[dict[str, Any]]:
     """The mutated event stream, keeping the shape `check_events` validates."""
-    events = json.loads(json.dumps(base_case["events"]), parse_constant=_reject_json_constant)
+    events = json.loads(json.dumps(base_case["events"], allow_nan=False), parse_constant=_reject_json_constant)
     start = _event(events, "run.start")
     end = _event(events, "run.end")
     assert start and end, f"{base_case['id']}: a trajectory needs a start and an end"
@@ -594,7 +594,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"sample: {problem}", file=sys.stderr)
         return 1
     SAMPLE.parent.mkdir(parents=True, exist_ok=True)
-    SAMPLE.write_text(json.dumps(sample, indent=2) + "\n", encoding="utf-8")
+    SAMPLE.write_text(json.dumps(sample, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     print(f"sample: wrote {len(sample['cases'])} items to {SAMPLE.relative_to(ROOT)}")
     return 0
 

@@ -161,7 +161,7 @@ def _redact_event(event: dict[str, Any], gate: Gate) -> dict[str, Any]:
 
 
 def _gate_output(event: dict[str, Any], gate: Gate) -> dict[str, Any]:
-    text = json.dumps(event["output"], ensure_ascii=False, sort_keys=True)
+    text = json.dumps(event["output"], ensure_ascii=False, sort_keys=True, allow_nan=False)
     gated, _report = gate(text)
     if gated == text:
         return event
@@ -263,7 +263,7 @@ def merge_records(
     payload = _call(
         "POST",
         f"/api/3.0/mlflow/datasets/{endpoint.dataset_id}/records",
-        {"records": json.dumps([record], ensure_ascii=False)},
+        {"records": json.dumps([record], ensure_ascii=False, allow_nan=False)},
         endpoint=endpoint,
         opener=opener,
     )
@@ -297,7 +297,7 @@ def _call(
 ) -> dict[str, Any]:
     request = urllib.request.Request(
         f"{endpoint.tracking_uri.rstrip('/')}{path}",
-        data=json.dumps(body).encode(),
+        data=json.dumps(body, allow_nan=False).encode(),
         method=method,
         headers={"Content-Type": "application/json"},
     )
