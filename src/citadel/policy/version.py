@@ -59,6 +59,10 @@ _model_id: tuple[float, str] | None = None
 _model_id_lock = threading.Lock()
 
 
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 class VersionUnavailable(RuntimeError):
     """The versioned artefact cannot be read, so a partition key is unsafe."""
 
@@ -162,7 +166,7 @@ def _get_json(url: str, opener: Any) -> dict[str, Any]:
     request = Request(url, headers={"Accept": "application/json", **bearer_header(TOKEN_ENV)})
     try:
         with open_url(request, timeout=AUTHZ_MODEL_TIMEOUT_SECONDS, opener=opener) as response:
-            page = json.loads(response.read())
+            page = json.loads(response.read(), parse_constant=_reject_json_constant)
     except (OSError, ValueError) as exc:
         raise VersionUnavailable(f"openfga unreachable: {exc}") from exc
     if not isinstance(page, dict):
@@ -174,12 +178,13 @@ def _alias_map() -> dict[str, Any]:
     path = os.environ.get("CITADEL_MODEL_ALIASES", "").strip()
     try:
         if path:
-            raw = json.loads(Path(path).read_text(encoding="utf-8"))
+            raw = json.loads(Path(path).read_text(encoding="utf-8"), parse_constant=_reject_json_constant)
         else:
             raw = json.loads(
                 resources.files("citadel.policy")
                 .joinpath("model_aliases.json")
-                .read_text(encoding="utf-8")
+                .read_text(encoding="utf-8"),
+                parse_constant=_reject_json_constant,
             )
     except (OSError, ValueError):
         return {}

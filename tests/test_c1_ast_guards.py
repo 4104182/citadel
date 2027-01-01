@@ -15,6 +15,19 @@ PATCHED_JSON_FILES = (
     "src/citadel/model/client.py",
     "src/citadel/tools/mcp.py",
     "src/citadel/tools/codemode.py",
+    "src/citadel/dlp.py",
+    "src/citadel/evals/baseline.py",
+    "src/citadel/evals/online.py",
+    "src/citadel/evals/recorder.py",
+    "src/citadel/evals/rubric.py",
+    "src/citadel/evals/schema.py",
+    "src/citadel/mlflow_bootstrap.py",
+    "src/citadel/model_routing.py",
+    "src/citadel/plans.py",
+    "src/citadel/policy/bootstrap.py",
+    "src/citadel/policy/catalog.py",
+    "src/citadel/policy/drift.py",
+    "src/citadel/policy/version.py",
 )
 
 

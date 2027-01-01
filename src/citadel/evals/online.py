@@ -48,6 +48,10 @@ Gate = Callable[[str], tuple[str, dict[str, Any]]]
 Opener = Callable[..., Any]
 
 
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 class SampleRefused(RuntimeError):
     """The run is not exportable: an incomplete trajectory, or a secret in it."""
 
@@ -162,8 +166,8 @@ def _gate_output(event: dict[str, Any], gate: Gate) -> dict[str, Any]:
     if gated == text:
         return event
     try:
-        return {**event, "output": json.loads(gated)}
-    except json.JSONDecodeError:
+        return {**event, "output": json.loads(gated, parse_constant=_reject_json_constant)}
+    except ValueError:
         # The detector cut into the JSON. The schema has a marker for exactly this:
         # say the body could not be kept instead of keeping a truncated one.
         kept = {key: value for key, value in event.items() if key != "output"}
@@ -299,7 +303,7 @@ def _call(
     )
     try:
         with (opener or urllib.request.urlopen)(request, timeout=10) as response:
-            return dict(json.loads(response.read()))
+            return dict(json.loads(response.read(), parse_constant=_reject_json_constant))
     except urllib.error.HTTPError as exc:
         raise DatasetError(_refused(method, path, f"HTTP {exc.code}")) from exc
     except (OSError, ValueError) as exc:
@@ -334,7 +338,7 @@ def dataset_id_from(ledger_rows: Sequence[tuple[Any, ...]]) -> str | None:
     """
     for row in ledger_rows:
         payload = row[1]
-        body = payload if isinstance(payload, dict) else json.loads(str(payload))
+        body = payload if isinstance(payload, dict) else json.loads(str(payload), parse_constant=_reject_json_constant)
         candidate = body.get("dataset_id")
         if isinstance(candidate, str) and candidate:
             return candidate

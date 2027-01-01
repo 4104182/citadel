@@ -30,6 +30,10 @@ MAX_WHEN_CHARS: Final = 200
 MAX_DEPTH: Final = 2
 
 
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 class PlanError(ValueError):
     """The reply is not a plan this runtime will execute."""
 
@@ -160,8 +164,8 @@ def parse_plan(reply: str, *, candidates: frozenset[str]) -> Plan:
     if not candidates:
         raise PlanError("no candidate specialists were supplied")
     try:
-        raw = json.loads(reply)
-    except json.JSONDecodeError as exc:
+        raw = json.loads(reply, parse_constant=_reject_json_constant)
+    except ValueError as exc:
         raise PlanError(
             "the reply is not JSON; nothing before or after the object is accepted"
         ) from exc

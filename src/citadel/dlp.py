@@ -158,6 +158,10 @@ PII_RECOGNIZERS: tuple[dict[str, Any], ...] = (
 Opener = Callable[..., Any]
 
 
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 class DlpUnavailable(RuntimeError):
     """The detector could not answer. Callers must refuse, never proceed."""
 
@@ -304,7 +308,7 @@ def _analyze(text: str, analyzer_url: str, opener: Opener) -> Any:  # noqa: ANN4
     )
     try:
         with opener(request, timeout=ANALYZER_TIMEOUT_SECONDS) as response:
-            payload = json.loads(response.read())
+            payload = json.loads(response.read(), parse_constant=_reject_json_constant)
     except (urllib.error.URLError, OSError, ValueError) as exc:
         # HTTPError is a URLError; a timeout is an OSError; bad JSON is a ValueError.
         raise DlpUnavailable(f"detector unreachable or unusable: {exc}") from exc
