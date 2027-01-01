@@ -223,7 +223,7 @@ class McpSource:  # noqa: SC307 - a client's endpoint and pins are constructor s
             headers["Mcp-Session-Id"] = self._session
         request = Request(
             self._url,
-            data=json.dumps(message).encode("utf-8"),
+            data=json.dumps(message, allow_nan=False).encode("utf-8"),
             headers=headers,
             method="POST",
         )

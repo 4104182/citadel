@@ -273,7 +273,7 @@ def _payload(source: str, output_limit: int) -> bytes:
         raise CodeModeError(
             f"code is {len(source)} characters; the limit is {CODE_MAX_SOURCE_CHARS}"
         )
-    return json.dumps({"source": source, "limit": output_limit}).encode()
+    return json.dumps({"source": source, "limit": output_limit}, allow_nan=False).encode()
 
 
 def run(

@@ -232,7 +232,7 @@ def execute(  # noqa: SC210 - one dispatch branch; the handlers own the complexi
     # leave that path - the one an agent hits by accident - as the only route into a
     # response body that never consulted the detector.
     reports: list[dict[str, Any]] = []
-    arguments = json.dumps(request.arguments, ensure_ascii=False)
+    arguments = json.dumps(request.arguments, ensure_ascii=False, allow_nan=False)
     _, report = _guard(arguments, surface="input")
     reports.append(report)
 

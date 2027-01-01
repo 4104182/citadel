@@ -1302,5 +1302,5 @@ def _plan_success(created: _PlanCreated, plan: Plan, reply: Reply) -> PlanResult
 
 
 def _hash(value: Any) -> str:
-    canonical = json.dumps(value, sort_keys=True, separators=(",", ":"), default=str)
+    canonical = json.dumps(value, sort_keys=True, separators=(",", ":"), default=str, allow_nan=False)
     return f"sha256:{hashlib.sha256(canonical.encode('utf-8')).hexdigest()}"

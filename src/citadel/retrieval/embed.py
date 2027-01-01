@@ -57,7 +57,7 @@ class OmniRouteEmbedder:
             raise RetrievalUnavailable("CITADEL_EMBEDDING_MODEL is not set")
         request = Request(
             f"{self.base_url}/v1/embeddings",
-            data=json.dumps({"model": self.model, "input": list(texts)}).encode(),
+            data=json.dumps({"model": self.model, "input": list(texts)}, allow_nan=False).encode(),
             headers={
                 "Content-Type": "application/json",
                 "Authorization": f"Bearer {self.api_key}",
