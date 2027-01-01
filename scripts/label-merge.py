@@ -113,7 +113,7 @@ def main(argv: list[str] | None = None) -> int:
                 ],
             },
             indent=2,
-        )
+         allow_nan=False)
         + "\n",
         encoding="utf-8",
     )
@@ -160,7 +160,7 @@ def main(argv: list[str] | None = None) -> int:
                 file=sys.stderr,
             )
         (labels_dir / f"{dimension}.json").write_text(
-            json.dumps({"items": rows}, indent=2) + "\n", encoding="utf-8"
+            json.dumps({"items": rows}, indent=2, allow_nan=False) + "\n", encoding="utf-8"
         )
         print(f"labels: {dimension} -> {len(rows)} paired items")
     return 0

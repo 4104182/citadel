@@ -507,7 +507,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"debug-run: no run {run_id} in the ledger", file=sys.stderr)
         return 1
     if args.json:
-        print(json.dumps(document(run_id, run, events, task), indent=2, sort_keys=True))
+        print(json.dumps(document(run_id, run, events, task), indent=2, sort_keys=True, allow_nan=False))
     elif args.markdown:
         print(report(document(run_id, run, events, task)), end="")
     elif args.issue is not None:

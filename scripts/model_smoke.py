@@ -103,7 +103,7 @@ def main() -> int:
                 "model_calls": sum(1 for kind in trajectory.events() if kind == "model.call"),
             },
             indent=2,
-        )
+         allow_nan=False)
     )
     print(trajectory.text[:300])
     return 0 if trajectory.usage.total else 1

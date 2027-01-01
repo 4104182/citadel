@@ -11,6 +11,17 @@ TARGET_FILES = (
     REPO_ROOT / "src" / "citadel" / "approval_requests.py",
     REPO_ROOT / "src" / "citadel" / "policy" / "drift.py",
     REPO_ROOT / "src" / "citadel" / "ui" / "app.py",
+    REPO_ROOT / Path("fuzz", "fuzz_targets.py"),
+    REPO_ROOT / Path("scripts", "bootstrap-identity.py"),
+    REPO_ROOT / Path("scripts", "cohens_kappa.py"),
+    REPO_ROOT / Path("scripts", "debug-run.py"),
+    REPO_ROOT / Path("scripts", "judge-sample.py"),
+    REPO_ROOT / Path("scripts", "label-merge.py"),
+    REPO_ROOT / Path("scripts", "label-sheet.py"),
+    REPO_ROOT / Path("scripts", "mlflow-gateway-bootstrap.py"),
+    REPO_ROOT / Path("scripts", "model_smoke.py"),
+    REPO_ROOT / Path("scripts", "record-plan-history.py"),
+    REPO_ROOT / Path("scripts", "start-run.py"),
 )
 
 

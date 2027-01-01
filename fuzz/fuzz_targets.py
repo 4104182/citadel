@@ -126,7 +126,7 @@ def fuzz_dlp_rules(data: bytes) -> None:
     if verdict.action == "pass":
         assert verdict.text == text
         assert verdict.findings == ()
-    summary = json.dumps(verdict.summary())
+    summary = json.dumps(verdict.summary(), allow_nan=False)
     for _category, pattern in dlp.SECRET_RULES:
         for found in pattern.finditer(text):
             assert found.group(0) not in summary, "the audit summary carries the secret"

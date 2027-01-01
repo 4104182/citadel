@@ -121,7 +121,7 @@ def main(argv: list[str] | None = None) -> int:
         "recorded": date.today().isoformat(),
         "items": items,
     }
-    out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    out.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     scored = sum(1 for item in items if "score" in item)
     print(f"judge: {scored}/{len(items)} dimension scores from {args.alias} -> {out}")
     if problems:
