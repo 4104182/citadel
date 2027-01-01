@@ -13,6 +13,8 @@ Usage:
 
 from __future__ import annotations
 
+from typing import Any
+
 import argparse
 import json
 import re
@@ -21,6 +23,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
 SHEET = ROOT / "docs" / "evals" / "calibration-sheet-v1.md"
+
+
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
 
 
 def artifact_paths(version: int) -> tuple[Path, Path, Path, Path, Path]:
@@ -88,7 +94,7 @@ def main(argv: list[str] | None = None) -> int:
     sheet_path, key_path, judge_path, human_path, labels_dir = artifact_paths(args.version)
 
     sheet = parse_sheet(sheet_path.read_text(encoding="utf-8"))
-    key = json.loads(key_path.read_text(encoding="utf-8"))
+    key = json.loads(key_path.read_text(encoding="utf-8"), parse_constant=_reject_json_constant)
     problems = _complete(sheet)
     if set(sheet) != set(key["items"]):
         problems.append(f"sheet covers {len(sheet)} items, the key covers {len(key['items'])}")
@@ -118,7 +124,7 @@ def main(argv: list[str] | None = None) -> int:
 
     judged: dict[tuple[str, str], int] = {}
     if judge_path.exists():
-        payload = json.loads(judge_path.read_text(encoding="utf-8"))
+        payload = json.loads(judge_path.read_text(encoding="utf-8"), parse_constant=_reject_json_constant)
         judged = {
             (item["id"], item["dimension"]): int(item["score"])
             for item in payload["items"]

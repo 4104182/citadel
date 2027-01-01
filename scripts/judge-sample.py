@@ -37,6 +37,10 @@ SAMPLE = ROOT / "evals" / "calibration" / "sample-v1.json"
 RUBRICS = ROOT / "evals" / "golden" / "rubrics.json"
 
 
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 def scores_path(version: int) -> Path:
     """One file per rubric version: a score belongs to the anchors it was read against."""
     return ROOT / "evals" / "calibration" / f"judge-scores-v{version}.json"
@@ -113,7 +117,7 @@ def main(argv: list[str] | None = None) -> int:
     payload = {
         "sample": "evals/calibration/sample-v1.json",
         "alias": args.alias,
-        "rubric_version": json.loads(RUBRICS.read_text(encoding="utf-8"))["rubric_version"],
+        "rubric_version": json.loads(RUBRICS.read_text(encoding="utf-8"), parse_constant=_reject_json_constant)["rubric_version"],
         "recorded": date.today().isoformat(),
         "items": items,
     }

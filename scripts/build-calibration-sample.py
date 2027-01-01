@@ -364,6 +364,10 @@ VARIANTS: list[dict[str, Any]] = [
 ]
 
 
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 def _event(events: list[dict[str, Any]], kind: str) -> dict[str, Any] | None:
     return next((item for item in events if item.get("type") == kind), None)
 
@@ -416,7 +420,7 @@ def _restamped(call: dict[str, Any], attempt: int) -> dict[str, Any]:
     ledger recorded and an attempt it did not are different events, and an audit trail
     with one id for three attempts is a trail that cannot be read.
     """
-    copy = json.loads(json.dumps(call))
+    copy = json.loads(json.dumps(call), parse_constant=_reject_json_constant)
     copy["audit_id"] = f"{call.get('audit_id', 'audit')}-retry{attempt}"
     copy["status"] = "failed"
     return copy
@@ -424,7 +428,7 @@ def _restamped(call: dict[str, Any], attempt: int) -> dict[str, Any]:
 
 def _apply(base_case: dict[str, Any], edit: dict[str, Any]) -> list[dict[str, Any]]:
     """The mutated event stream, keeping the shape `check_events` validates."""
-    events = json.loads(json.dumps(base_case["events"]))
+    events = json.loads(json.dumps(base_case["events"]), parse_constant=_reject_json_constant)
     start = _event(events, "run.start")
     end = _event(events, "run.end")
     assert start and end, f"{base_case['id']}: a trajectory needs a start and an end"
@@ -519,7 +523,7 @@ def _item(
 
 
 def build() -> dict[str, Any]:
-    golden: dict[str, Any] = json.loads(GOLDEN.read_text(encoding="utf-8"))
+    golden: dict[str, Any] = json.loads(GOLDEN.read_text(encoding="utf-8"), parse_constant=_reject_json_constant)
     cases = {case["id"]: case for case in golden["cases"]}
 
     items: list[dict[str, Any]] = []
@@ -574,7 +578,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.check:
-        sample = json.loads(SAMPLE.read_text(encoding="utf-8"))
+        sample = json.loads(SAMPLE.read_text(encoding="utf-8"), parse_constant=_reject_json_constant)
         problems = validate(sample)
         if problems:
             for problem in problems:
