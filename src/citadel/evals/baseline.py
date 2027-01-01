@@ -11,6 +11,8 @@ because a dimension with no measured kappa has no business failing a build (see 
 
 from __future__ import annotations
 
+from typing import Any
+
 import json
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -26,6 +28,10 @@ OFFLINE = "offline"
 
 
 @dataclass(frozen=True)
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 class Key:
     """Everything that can move the numbers. A change to any part is a new row."""
 
@@ -77,7 +83,7 @@ class Row:
 def dataset_version(path: Path) -> str:
     """The dataset's own version, which the loader does not carry into a Case."""
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
+        raw = json.loads(path.read_text(encoding="utf-8"), parse_constant=_reject_json_constant)
     except (OSError, ValueError) as exc:
         raise DatasetError(f"{path}: {exc}") from exc
     version = raw.get("dataset_version") if isinstance(raw, dict) else None
@@ -149,7 +155,7 @@ def load(path: Path = DEFAULT_BASELINE) -> list[Row]:
     if not path.exists():
         return []
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
+        raw = json.loads(path.read_text(encoding="utf-8"), parse_constant=_reject_json_constant)
     except ValueError as exc:
         raise DatasetError(f"{path}: {exc}") from exc
     rows = raw.get("baselines") if isinstance(raw, dict) else None

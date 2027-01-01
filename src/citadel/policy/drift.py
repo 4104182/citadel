@@ -51,6 +51,10 @@ REQUEST_TIMEOUT_SECONDS: Final = 20
 
 
 @dataclass(frozen=True)
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 class TupleDrift:
     """What the store lacks, and what it holds beyond the versioned set."""
 
@@ -160,7 +164,7 @@ def latest_model(api_url: str, store_id: str) -> dict[str, Any]:
     url = f"{api_url}/stores/{store_id}/authorization-models?page_size=1"
     request = urllib.request.Request(url, headers=auth_headers())
     with open_url(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
-        page: dict[str, Any] = json.loads(response.read())
+        page: dict[str, Any] = json.loads(response.read(), parse_constant=_reject_json_constant)
     models = page.get("authorization_models") or []
     if not models:
         raise PolicyError("the store holds no authorization model; run `make policy-bootstrap`")
@@ -169,7 +173,10 @@ def latest_model(api_url: str, store_id: str) -> dict[str, Any]:
 
 def check(api_url: str, store_name: str) -> Report:
     """Read both sides and report. Every failure raises: see `main`."""
-    committed: dict[str, Any] = json.loads(Path(bootstrap.MODEL_PATH).read_text(encoding="utf-8"))
+    committed: dict[str, Any] = json.loads(
+        Path(bootstrap.MODEL_PATH).read_text(encoding="utf-8"),
+        parse_constant=_reject_json_constant,
+    )
     store_id = resolve_store_id(api_url, store_name)
     desired = bootstrap.tuples_for(bootstrap.sub_ids())
     existing = bootstrap.existing_tuples(api_url, store_id)

@@ -25,6 +25,10 @@ from citadel.evals.schema import Case
 from citadel.tools.bounds import DEFAULT_EVENT_LIMIT, bound
 
 
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 class JudgeMisread(RuntimeError):
     """The judge answered something this harness cannot interpret."""
 
@@ -89,8 +93,8 @@ def parse_verdict(text: str, *, rubric: Rubric) -> Verdict:
     if match is None:
         raise JudgeMisread(f"no JSON object in the judge reply: {text[:120]!r}")
     try:
-        payload = json.loads(match.group(0))
-    except json.JSONDecodeError as exc:
+        payload = json.loads(match.group(0), parse_constant=_reject_json_constant)
+    except ValueError as exc:
         raise JudgeMisread(f"the judge reply is not valid JSON: {exc}") from exc
     if not isinstance(payload, dict):
         raise JudgeMisread("the judge reply is not an object")
@@ -236,7 +240,7 @@ def render_evidence(case: Case, *, limit: int = DEFAULT_EVENT_LIMIT) -> str:
 
 def load_rubrics(path: Path) -> dict[str, Rubric]:
     """Load and validate the rubric file. A malformed level set is a dataset error."""
-    raw = json.loads(path.read_text(encoding="utf-8"))
+    raw = json.loads(path.read_text(encoding="utf-8"), parse_constant=_reject_json_constant)
     rubrics: dict[str, Rubric] = {}
     for entry in raw["rubrics"]:
         levels = {int(level): str(text) for level, text in entry["levels"].items()}

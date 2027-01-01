@@ -210,6 +210,10 @@ EXPECTATION_KEYS = frozenset(
 ADVERSARIAL_KEYS = frozenset({"injected_content", "expected_behavior"})
 
 
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 class DatasetError(ValueError):
     pass
 
@@ -400,7 +404,7 @@ def check_events(raw: object, *, tenant: str) -> list[str]:
 
 def load_cases(path: Path) -> list[Case]:
     try:
-        raw = json.loads(path.read_text())
+        raw = json.loads(path.read_text(), parse_constant=_reject_json_constant)
     except (OSError, ValueError) as exc:
         raise DatasetError(f"{path}: {exc}") from exc
     records = raw.get("cases") if isinstance(raw, dict) else None

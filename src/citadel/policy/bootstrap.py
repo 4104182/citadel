@@ -42,6 +42,10 @@ KNOWLEDGE_DIR: Final = Path(os.environ.get("CITADEL_KNOWLEDGE_DIR", "/knowledge"
 TENANTS: dict[str, list[str]] = {"lab-a": ["alice", "carol"], "lab-b": ["bob"]}
 
 
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 def _post_form(url: str, fields: dict[str, str]) -> dict[str, Any]:
     req = urllib.request.Request(
         url,
@@ -49,14 +53,14 @@ def _post_form(url: str, fields: dict[str, str]) -> dict[str, Any]:
         headers={"Content-Type": "application/x-www-form-urlencoded"},
     )
     with open_url(req, timeout=20) as r:
-        payload: dict[str, Any] = json.loads(r.read())
+        payload: dict[str, Any] = json.loads(r.read(), parse_constant=_reject_json_constant)
     return payload
 
 
 def _admin_get(base: str, path: str, token: str) -> Any:
     req = urllib.request.Request(f"{base}{path}", headers={"Authorization": f"Bearer {token}"})
     with open_url(req, timeout=20) as r:
-        return json.loads(r.read())
+        return json.loads(r.read(), parse_constant=_reject_json_constant)
 
 
 def admin_token() -> str:
@@ -200,7 +204,7 @@ def existing_tuples(api_url: str, store_id: str) -> set[tuple[str, str, str]]:
             method="POST",
         )
         with open_url(req, timeout=20) as r:
-            page: dict[str, Any] = json.loads(r.read())
+            page: dict[str, Any] = json.loads(r.read(), parse_constant=_reject_json_constant)
         found |= tuple_keys(page)
         token = page.get("continuation_token") or ""
         if not token:
@@ -211,7 +215,7 @@ def main() -> int:
     api_url = os.environ.get("OPENFGA_API_URL", "http://openfga:8080")
     store_name = os.environ.get("OPENFGA_STORE_NAME", "citadel")
 
-    model = json.loads(MODEL_PATH.read_text(encoding="utf-8"))
+    model = json.loads(MODEL_PATH.read_text(encoding="utf-8"), parse_constant=_reject_json_constant)
 
     subs = sub_ids()
 

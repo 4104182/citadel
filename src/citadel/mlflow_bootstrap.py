@@ -21,6 +21,10 @@ NAME = os.environ.get("MLFLOW_EXPERIMENT_NAME", "citadel-trajectories")
 EXPECTED = os.environ.get("MLFLOW_EXPERIMENT_ID", "")
 
 
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 def _call(path: str, body: dict[str, Any] | None = None, base: str = BASE) -> dict[str, Any]:
     request = urllib.request.Request(
         f"{base}{path}",
@@ -29,7 +33,7 @@ def _call(path: str, body: dict[str, Any] | None = None, base: str = BASE) -> di
         method="POST" if body is not None else "GET",
     )
     with open_url(request, timeout=10) as response:
-        payload: dict[str, Any] = json.loads(response.read())
+        payload: dict[str, Any] = json.loads(response.read(), parse_constant=_reject_json_constant)
     return payload
 
 

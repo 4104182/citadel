@@ -67,6 +67,10 @@ TABLE_FIELDS: Final = frozenset(
 )
 
 
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 class TierError(RuntimeError):
     """The tier table cannot be trusted: a deployment fault, not a bad request."""
 
@@ -298,7 +302,7 @@ def load_tiers() -> TierTable:
     deployment fault this exists to surface."""
     try:
         material = resources.files("citadel.policy").joinpath(TABLE_FILE).read_bytes()
-        raw = json.loads(material)
+        raw = json.loads(material, parse_constant=_reject_json_constant)
     except (OSError, ValueError) as exc:
         raise TierError(f"tier table unreadable: {exc}") from exc
     if not isinstance(raw, Mapping):
