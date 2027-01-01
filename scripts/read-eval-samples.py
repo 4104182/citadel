@@ -85,7 +85,7 @@ def _body(event: dict[str, Any]) -> str:
     if isinstance(event.get("answer"), str):
         parts.append(f'<p class="answer">{_answer(event["answer"])}</p>')
     if isinstance(event.get("output"), dict):
-        pretty = json.dumps(event["output"], indent=2, ensure_ascii=False)[:1200]
+        pretty = json.dumps(event["output"], indent=2, ensure_ascii=False, allow_nan=False)[:1200]
         parts.append(f"<pre>{_escape(pretty)}</pre>")
     if isinstance(event.get("findings"), list) and event["findings"]:
         kinds = sorted({str(item.get("category", item)) for item in event["findings"]})
@@ -220,7 +220,7 @@ def find_by_name(tracking_uri: str, name: str) -> str | None:
     }
     request = urllib.request.Request(
         f"{base_url(tracking_uri)}/api/3.0/mlflow/datasets/search",
-        data=json.dumps(body).encode(),
+        data=json.dumps(body, allow_nan=False).encode(),
         headers={"Content-Type": "application/json"},
     )
     found = fetch(request).get("datasets") or []
@@ -288,7 +288,7 @@ def main(argv: list[str] | None = None) -> int:
 
     rows = rows[: args.limit]
     if args.json:
-        print(json.dumps(rows, indent=2))
+        print(json.dumps(rows, indent=2, allow_nan=False))
         return 0
     if args.html is not None:
         graded = None
