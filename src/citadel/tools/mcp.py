@@ -247,6 +247,10 @@ def _read(response: Any) -> tuple[bytes, str]:
     return raw, str(response.headers.get_content_type())
 
 
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 def _decode(raw: bytes, content_type: str) -> Mapping[str, Any]:
     """The JSON-RPC message, from a plain body or the last SSE data event."""
     text = raw.decode("utf-8", "replace")
@@ -256,8 +260,8 @@ def _decode(raw: bytes, content_type: str) -> Mapping[str, Any]:
             raise McpUnavailable("the event stream carried no data event")
         text = events[-1]
     try:
-        message = json.loads(text)
-    except json.JSONDecodeError as exc:
+        message = json.loads(text, parse_constant=_reject_json_constant)
+    except ValueError as exc:
         raise McpUnavailable("the response is not JSON") from exc
     if not isinstance(message, dict):
         raise McpUnavailable("the response is not a JSON object")

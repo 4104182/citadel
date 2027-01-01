@@ -30,6 +30,10 @@ class ApprovalClaims:
     ref: str
 
 
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 def validate_approval(
     record: Mapping[str, Any],
     *,
@@ -91,7 +95,11 @@ def resolve_approval(
         ).fetchone()
     if row is None:
         raise IdentityError("no approval for that reference")
-    payload = row[0] if isinstance(row[0], dict) else json.loads(row[0])
+    payload = (
+        row[0]
+        if isinstance(row[0], dict)
+        else json.loads(row[0], parse_constant=_reject_json_constant)
+    )
     return validate_approval(
         payload,
         created_at=float(row[1]),
