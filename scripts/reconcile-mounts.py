@@ -31,7 +31,7 @@ SERVICE = "com.docker.compose.service"
 
 
 def _docker(*args: str) -> str:
-    done = subprocess.run(["docker", *args], capture_output=True, text=True, check=False)
+    done = subprocess.run(["docker", *args], capture_output=True, text=True, check=False, timeout=60)
     if done.returncode != 0:
         raise SystemExit(f"docker {' '.join(args)} failed: {done.stderr.strip()}")
     return done.stdout

@@ -133,6 +133,7 @@ def compose(service: str, *argv: str, stdin: str = "", missing: str = "") -> str
             capture_output=True,
             text=True,
             check=False,
+            timeout=60,
         )
     except FileNotFoundError as exc:
         raise Unavailable("docker is not on PATH") from exc
@@ -334,6 +335,7 @@ def post_issue(issue: int, body: str) -> str:
             capture_output=True,
             text=True,
             check=False,
+            timeout=30,
         )
     except FileNotFoundError as exc:
         raise Unavailable("gh is not on PATH") from exc

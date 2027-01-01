@@ -86,6 +86,7 @@ def collected_tests() -> int:
         capture_output=True,
         text=True,
         check=False,
+        timeout=60,
     )
     output = proc.stdout + proc.stderr
     match = re.search(r"(\d+) tests? collected", output)
