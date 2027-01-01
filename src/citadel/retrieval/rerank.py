@@ -47,7 +47,7 @@ class TeiReranker:
             f"{self.url}/rerank",
             data=json.dumps(
                 {"query": query, "texts": list(texts), "truncate": True, "top_n": top_n}
-            ).encode(),
+            , allow_nan=False).encode(),
             headers={"Content-Type": "application/json"},
             method="POST",
         )

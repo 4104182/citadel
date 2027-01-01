@@ -211,7 +211,7 @@ def _as_json(value: Any) -> str:
     """MLflow reads span inputs and outputs as JSON text, and renders it as the trace's payload."""
     if isinstance(value, str):
         return value
-    return json.dumps(value, sort_keys=True, default=str)
+    return json.dumps(value, sort_keys=True, default=str, allow_nan=False)
 
 
 def _set_span(name: str, run_id: str, values: dict[str, Any], *, root: bool) -> None:

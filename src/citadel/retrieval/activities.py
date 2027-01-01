@@ -52,7 +52,7 @@ def _sources(citations: Sequence[Mapping[str, Any]]) -> str:
             for item in citations
         ],
         sort_keys=True,
-    )
+     allow_nan=False)
 
 
 def _entitlements(request: RetrievalRequest) -> Entitlements:

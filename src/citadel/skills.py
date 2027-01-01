@@ -176,7 +176,7 @@ def write_manifests(root: Path | None = None) -> list[Path]:
                 for name in sorted(_files(folder))
             },
         }
-        path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        path.write_text(json.dumps(manifest, indent=2, allow_nan=False) + "\n", encoding="utf-8")
         written.append(path)
     return written
 
