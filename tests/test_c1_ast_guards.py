@@ -137,5 +137,35 @@ class C1AstGuardTests(unittest.TestCase):
         self.assertEqual(violations, [], f"subprocess calls without timeout=: {violations}")
 
 
+    def test_all_src_json_calls_require_parse_constant(self) -> None:
+        violations: list[str] = []
+        for rel in _active_python_files():
+            if not rel.startswith("src/"):
+                continue
+            tree = ast.parse((REPO_ROOT / rel).read_text(encoding="utf-8"), filename=rel)
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call):
+                    continue
+                name = _dotted_name(node.func)
+                if name in ("json.loads", "json.load") and not _has_keyword(node, "parse_constant"):
+                    violations.append(f"{rel}:{node.lineno} {name}")
+        self.assertEqual(
+            violations,
+            [],
+            f"json.load/loads without parse_constant in src/: {violations}",
+        )
+
+    def test_reject_json_constant_behavior(self) -> None:
+        import json
+
+        def _reject(value: str) -> object:
+            raise ValueError(f"non-finite JSON constant: {value}")
+
+        for bad in ("NaN", "Infinity", "-Infinity"):
+            with self.assertRaises(ValueError):
+                json.loads(f'{{"x": {bad}}}', parse_constant=_reject)
+        self.assertEqual(json.loads('{"x": 1.5}', parse_constant=_reject), {"x": 1.5})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -20,6 +20,10 @@ from citadel.retrieval.errors import RetrievalUnavailable
 TIMEOUT: int = 30
 
 
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 class Reranker(Protocol):
     def rerank(
         self, query: str, texts: Sequence[str], *, top_n: int
@@ -49,7 +53,7 @@ class TeiReranker:
         )
         try:
             with net.open_url(request, timeout=self.timeout, opener=self._opener) as response:
-                body = json.loads(response.read())
+                body = json.loads(response.read(), parse_constant=_reject_json_constant)
         except (URLError, OSError, ValueError) as exc:
             raise RetrievalUnavailable(f"reranker failed: {exc}") from exc
         return _scores(body, count=len(texts), top_n=top_n)

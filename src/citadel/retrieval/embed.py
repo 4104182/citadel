@@ -20,6 +20,10 @@ from citadel.retrieval.errors import RetrievalUnavailable
 TIMEOUT: int = 30
 
 
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 class Embedder(Protocol):
     def embed(self, texts: Sequence[str]) -> list[list[float]]: ...
 
@@ -62,7 +66,7 @@ class OmniRouteEmbedder:
         )
         try:
             with net.open_url(request, timeout=self.timeout, opener=self._opener) as response:
-                body = json.loads(response.read())
+                body = json.loads(response.read(), parse_constant=_reject_json_constant)
         except (URLError, OSError, ValueError) as exc:
             raise RetrievalUnavailable(f"embedding endpoint failed: {exc}") from exc
         return _vectors(body, expected=len(texts))

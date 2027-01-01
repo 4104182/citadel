@@ -41,6 +41,10 @@ _SYSTEM_PATH_FLAGS = frozenset({"--body-file"})
 _OPERATOR_PATH = re.compile(r"^/[A-Za-z0-9_./-]+\.txt$")
 
 
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 class CommandDenied(Exception):
     """Raised when a command is not on the allowlist. Never downgraded to allow."""
 
@@ -63,7 +67,8 @@ class AllowedCommand:
 
 def load_allowlist() -> tuple[AllowedCommand, ...]:
     raw: dict[str, Any] = json.loads(
-        resources.files("citadel.tools").joinpath("commands.json").read_text(encoding="utf-8")
+        resources.files("citadel.tools").joinpath("commands.json").read_text(encoding="utf-8"),
+        parse_constant=_reject_json_constant,
     )
     return tuple(
         AllowedCommand(

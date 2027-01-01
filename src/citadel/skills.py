@@ -33,6 +33,10 @@ INDEX = "SKILL.md"
 AGENT_NAME = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
 
 
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 class SkillPackError(RuntimeError):
     """A pack exists but cannot be trusted: bad manifest, hash or file set."""
 
@@ -161,7 +165,7 @@ def write_manifests(root: Path | None = None) -> list[Path]:
         path = folder / MANIFEST
         if path.is_symlink():
             raise SkillPackError(f"{path} is a symlink; refusing to lock through it")
-        current = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        current = json.loads(path.read_text(encoding="utf-8"), parse_constant=_reject_json_constant) if path.exists() else {}
         manifest = {
             "agent": folder.name,
             "pack": current.get("pack", f"{folder.name}-1.0.0"),
@@ -183,7 +187,7 @@ def _manifest(folder: Path, agent: str) -> dict[str, Any]:
         # A link here would let the whole pin set come from outside the pack.
         raise SkillPackError(f"{path} is a symlink; the manifest must be a real file")
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
+        raw = json.loads(path.read_text(encoding="utf-8"), parse_constant=_reject_json_constant)
     except (OSError, ValueError) as exc:
         raise SkillPackError(f"{path} is unreadable: {exc}") from exc
     return _check_manifest(raw, path, agent)

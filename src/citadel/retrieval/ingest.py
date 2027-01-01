@@ -72,6 +72,10 @@ TENANT: Final = re.compile(r"[a-z0-9][a-z0-9-]*\Z")
 WORD: Final = re.compile(r"[a-z0-9]+")
 
 
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 class IngestRefused(RuntimeError):
     """The source is outside what the configuration allows. Nothing is written."""
 
@@ -160,7 +164,7 @@ def filesystem(root: Path) -> Iterator[Document]:
 def _github_json(request: Request, opener: Callable[..., Any] | None) -> Any:
     with net.open_url(request, timeout=HTTP_TIMEOUT, opener=opener) as response:
         try:
-            return json.loads(response.read())
+            return json.loads(response.read(), parse_constant=_reject_json_constant)
         except ValueError as exc:
             raise IngestRefused(f"{request.full_url}: GitHub answered with no JSON") from exc
 

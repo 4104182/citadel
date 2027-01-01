@@ -53,6 +53,10 @@ EVENT_OUTPUT_LIMIT = int(os.environ.get("CITADEL_EVENT_OUTPUT_MAX_BYTES", DEFAUL
 
 
 @dataclass(frozen=True)
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 class Bounded:
     """What the record carries, and what the cap pushed out of it."""
 
@@ -80,7 +84,7 @@ def _web_payload(content: WebContent, flags: list[str]) -> dict[str, Any]:
 def _refusal_reason(exc: urllib.error.HTTPError) -> str:
     """The operator's own refusal reason, short and safe to store and display."""
     try:
-        detail = json.loads(exc.read()).get("detail")
+        detail = json.loads(exc.read(), parse_constant=_reject_json_constant).get("detail")
     except (ValueError, OSError, AttributeError):
         detail = None
     if isinstance(detail, dict):
@@ -274,7 +278,7 @@ def _gated_values(
 ) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
     """The redacted JSON a gate returned, or no values and an event saying why."""
     try:
-        values = json.loads(text)
+        values = json.loads(text, parse_constant=_reject_json_constant)
     except ValueError:
         # A redaction broke the JSON: keep no values rather than a fragment.
         return None, {**report, "action": "block"}
@@ -759,7 +763,7 @@ class ToolActivities:
             method="POST",
         )
         with open_url(request, timeout=60) as response:
-            return json.loads(response.read())
+            return json.loads(response.read(), parse_constant=_reject_json_constant)
 
     def _invoke_operator(self, call: ToolCall) -> ToolResult:
         if not call.approval_ref:
@@ -809,7 +813,7 @@ class ToolActivities:
         )
         try:
             with open_url(request, timeout=60) as response:
-                payload: dict[str, Any] = json.loads(response.read())
+                payload: dict[str, Any] = json.loads(response.read(), parse_constant=_reject_json_constant)
         except urllib.error.HTTPError as exc:
             # A tool service that answered is deterministic: retrying the same
             # request would get the same answer, and for a write it could repeat
@@ -947,7 +951,7 @@ class RunActivities:
         if not row or not row[0]:
             return {}
         try:
-            decoded = json.loads(row[0])
+            decoded = json.loads(row[0], parse_constant=_reject_json_constant)
         except ValueError:
             return {}
         return decoded if isinstance(decoded, dict) else {}
@@ -1029,7 +1033,7 @@ class RunActivities:
 
 def _json_or_none(text: str) -> Any:
     try:
-        return json.loads(text)
+        return json.loads(text, parse_constant=_reject_json_constant)
     except ValueError:
         return None
 

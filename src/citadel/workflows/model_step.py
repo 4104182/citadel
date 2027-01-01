@@ -81,6 +81,10 @@ MAX_GATE_REASON: Final = 200
 ClientFactory = Callable[[str], Any]
 
 
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 def _client(alias: str) -> OmniRouteClient:
     return OmniRouteClient(
         base_url=os.environ.get("OMNIROUTE_URL", "http://omniroute:20128/v1"),
@@ -1175,8 +1179,8 @@ def _gate_body(request: GateRequest) -> str:
 def _gate_decision(reply: str) -> tuple[str, str]:
     """`run` or `skip` and a reason, or a skip: an unreadable gate never runs a node."""
     try:
-        raw = json.loads(reply)
-    except json.JSONDecodeError:
+        raw = json.loads(reply, parse_constant=_reject_json_constant)
+    except ValueError:
         return "skip", "the gate reply was not JSON, so the node was not run"
     if not isinstance(raw, dict) or set(raw) != {"decision", "reason"}:
         return "skip", "the gate reply was not a decision with a reason"

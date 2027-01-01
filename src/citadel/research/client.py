@@ -22,6 +22,10 @@ SEARCH_TIMEOUT = 15
 FETCH_TIMEOUT = 30
 
 
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 class ResearchError(RuntimeError):
     """A research service could not answer, or answered with the wrong shape."""
 
@@ -37,7 +41,7 @@ def _read(response: Any, limit: int = MAX_RESPONSE_BYTES) -> bytes:
 
 def _detail(raw: bytes) -> str:
     try:
-        payload = json.loads(raw)
+        payload = json.loads(raw, parse_constant=_reject_json_constant)
     except ValueError:
         return raw.decode("utf-8", errors="replace")[:200]
     if isinstance(payload, dict):
@@ -54,7 +58,7 @@ def _search_payload(query: str, base_url: str, opener: Opener | None) -> object:
     )
     try:
         with open_url(request, timeout=SEARCH_TIMEOUT, opener=opener) as response:
-            return json.loads(_read(response))
+            return json.loads(_read(response), parse_constant=_reject_json_constant)
     except urllib.error.HTTPError as exc:
         raise ResearchError(f"SearXNG refused the query: HTTP {exc.code}") from exc
     except (OSError, ValueError) as exc:
@@ -102,7 +106,7 @@ def _fetcher_payload(url: str, base_url: str, opener: Opener | None) -> object:
     )
     try:
         with open_url(request, timeout=FETCH_TIMEOUT, opener=opener) as response:
-            return json.loads(_read(response))
+            return json.loads(_read(response), parse_constant=_reject_json_constant)
     except urllib.error.HTTPError as exc:
         detail = _detail(exc.read())
         if exc.code in (400, 422):
