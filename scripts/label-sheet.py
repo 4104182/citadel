@@ -30,6 +30,10 @@ RUBRICS = ROOT / "evals" / "golden" / "rubrics.json"
 DIMENSIONS = ("plan", "grounding", "recovery", "escalation")
 
 
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 def sheet_path(version: int) -> Path:
     """One sheet per rubric version: the filled one is evidence, not a template."""
     return ROOT / "docs" / "evals" / f"calibration-sheet-v{version}.md"
@@ -156,8 +160,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    sample = json.loads(SAMPLE.read_text(encoding="utf-8"))
-    rubrics = json.loads(RUBRICS.read_text(encoding="utf-8"))
+    sample = json.loads(SAMPLE.read_text(encoding="utf-8"), parse_constant=_reject_json_constant)
+    rubrics = json.loads(RUBRICS.read_text(encoding="utf-8"), parse_constant=_reject_json_constant)
     version = args.version if args.version is not None else int(rubrics["rubric_version"])
     target, keyfile = sheet_path(version), key_path(version)
     sheet, key = render(sample, rubrics, target)
@@ -175,7 +179,7 @@ def main(argv: list[str] | None = None) -> int:
 
         if form(target.read_text(encoding="utf-8")) != form(sheet):
             problems.append(f"{target.relative_to(ROOT)} is stale: run scripts/label-sheet.py")
-        if json.loads(keyfile.read_text(encoding="utf-8")) != key:
+        if json.loads(keyfile.read_text(encoding="utf-8"), parse_constant=_reject_json_constant) != key:
             problems.append(f"{keyfile.relative_to(ROOT)} is stale: run scripts/label-sheet.py")
         for problem in problems:
             print(f"sheet: {problem}", file=sys.stderr)

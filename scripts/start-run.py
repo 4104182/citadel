@@ -46,6 +46,10 @@ SECRETS_DIR = pathlib.Path(os.environ.get("CITADEL_SECRETS_DIR", "secrets"))
 TERMINAL = {"completed", "failed", "cancelled"}
 
 
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 def setting(name: str, default: str = "") -> str:
     """An environment value, else the file this stack stores that credential in."""
     value = os.environ.get(name, "").strip()
@@ -61,9 +65,9 @@ def default_pack(agent: str) -> str:
     """Read the installed pack name: no run may guess a stale skill version."""
     manifest = pathlib.Path(__file__).resolve().parent.parent / "skills" / agent / "manifest.json"
     try:
-        raw = json.loads(manifest.read_text(encoding="utf-8"))
+        raw = json.loads(manifest.read_text(encoding="utf-8"), parse_constant=_reject_json_constant)
         pack = raw["pack"]
-    except (OSError, json.JSONDecodeError, KeyError, TypeError) as exc:
+    except (OSError, ValueError, KeyError, TypeError) as exc:
         raise SystemExit(f"cannot read prompt pack manifest {manifest}: {exc}") from exc
     if not isinstance(pack, str) or not pack:
         raise SystemExit(f"prompt pack manifest {manifest} has no pack name")
@@ -78,7 +82,7 @@ def open_request(request: urllib.request.Request) -> Any:
     # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
     with urllib.request.urlopen(request, timeout=30) as response:
         body = response.read()
-    return json.loads(body) if body else {}
+    return json.loads(body, parse_constant=_reject_json_constant) if body else {}
 
 
 def post_form(url: str, fields: dict[str, str]) -> dict[str, Any]:

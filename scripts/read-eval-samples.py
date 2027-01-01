@@ -51,6 +51,10 @@ LEVELS = {
 REDACTION = re.compile(r"&lt;([A-Z][A-Z0-9_ ]{1,24})&gt;")
 
 
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 def _escape(value: Any) -> str:
     return html.escape(str(value), quote=False)
 
@@ -174,7 +178,7 @@ def dataset_ids(dsn: str, tenant_id: str) -> list[str]:
         rows = conn.execute(LEDGER_SQL, (tenant_id,)).fetchall()
     seen: list[str] = []
     for (payload,) in rows:
-        body = payload if isinstance(payload, dict) else json.loads(str(payload))
+        body = payload if isinstance(payload, dict) else json.loads(str(payload), parse_constant=_reject_json_constant)
         found = body.get("dataset_id")
         if isinstance(found, str) and found and found not in seen:
             seen.append(found)
@@ -204,7 +208,7 @@ def fetch(request: urllib.request.Request) -> dict[str, Any]:
     """
     # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
     with urllib.request.urlopen(request, timeout=15) as response:
-        return dict(json.loads(response.read()))
+        return dict(json.loads(response.read(), parse_constant=_reject_json_constant))
 
 
 def find_by_name(tracking_uri: str, name: str) -> str | None:
@@ -226,7 +230,7 @@ def find_by_name(tracking_uri: str, name: str) -> str | None:
 def records(tracking_uri: str, dataset_id: str) -> list[dict[str, Any]]:
     path = f"/api/3.0/mlflow/datasets/{urllib.parse.quote(dataset_id, safe='')}/records"
     body = fetch(urllib.request.Request(f"{base_url(tracking_uri)}{path}")).get("records", [])
-    return json.loads(body) if isinstance(body, str) else body
+    return json.loads(body, parse_constant=_reject_json_constant) if isinstance(body, str) else body
 
 
 def _summary(row: dict[str, Any], *, replay: bool) -> str:

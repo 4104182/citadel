@@ -19,6 +19,10 @@ from pathlib import Path
 from typing import Any
 
 
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 def strip(document: dict[str, Any]) -> int:
     """Remove every result carrying a `suppressions` entry, in place. Returns the count."""
     dropped = 0
@@ -40,7 +44,7 @@ def main(argv: list[str]) -> int:
         # alone: this script is not the reason the job is red.
         print(f"no {path} to clean; nothing was uploaded from it")
         return 0
-    document: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    document: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"), parse_constant=_reject_json_constant)
     dropped = strip(document)
     path.write_text(json.dumps(document), encoding="utf-8")
     print(f"suppressed results dropped: {dropped}")
