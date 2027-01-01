@@ -46,6 +46,8 @@ not answer.
 
 from __future__ import annotations
 
+from typing import Any
+
 import argparse
 import base64
 import json
@@ -89,6 +91,10 @@ SELECT coalesce(json_agg(json_build_object(
      'actor_id', actor_id, 'at', created_at, 'payload', payload) ORDER BY seq)::text, '[]')
   FROM audit_events WHERE payload->>'run_id' = '{run}';
 """
+
+
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
 
 
 class Unavailable(RuntimeError):
@@ -155,8 +161,8 @@ def ledger(run_id: str) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
         stdin=LEDGER_SQL.format(run=run_id),
     )
     lines = out.splitlines()
-    row = json.loads(lines[0]) if lines else None
-    events = json.loads(lines[1]) if len(lines) > 1 and lines[1].strip() else []
+    row = json.loads(lines[0], parse_constant=_reject_json_constant) if lines else None
+    events = json.loads(lines[1], parse_constant=_reject_json_constant) if len(lines) > 1 and lines[1].strip() else []
     for event in events:
         event["payload"] = redacted(event.get("payload") or {})
     return row, events
@@ -182,12 +188,12 @@ def workflow_input(run_id: str) -> dict[str, Any] | None:
     )
     if not raw.strip():
         return None
-    events = json.loads(raw).get("events") or []
+    events = json.loads(raw, parse_constant=_reject_json_constant).get("events") or []
     started = events[0].get("workflowExecutionStartedEventAttributes") if events else None
     payloads = (started or {}).get("input", {}).get("payloads") or []
     if not payloads:
         return None
-    body = json.loads(base64.b64decode(payloads[0]["data"]).decode("utf-8"))
+    body = json.loads(base64.b64decode(payloads[0]["data"]).decode("utf-8"), parse_constant=_reject_json_constant)
     clean: dict[str, Any] = redacted(body)
     return clean
 

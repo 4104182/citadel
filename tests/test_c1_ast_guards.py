@@ -28,6 +28,12 @@ PATCHED_JSON_FILES = (
     "src/citadel/policy/catalog.py",
     "src/citadel/policy/drift.py",
     "src/citadel/policy/version.py",
+    "scripts/bootstrap-identity.py",
+    "scripts/build-calibration-sample.py",
+    "scripts/cohens_kappa.py",
+    "scripts/debug-run.py",
+    "scripts/judge-sample.py",
+    "scripts/label-merge.py",
 )
 
 

@@ -30,12 +30,16 @@ USERS = [
 ]
 
 
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 def call(url: str, data: bytes | None, headers: dict[str, str], method: str = "GET") -> Any:
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:
         with open_url(req, timeout=20) as r:
             body = r.read()
-            return json.loads(body) if body else {"_status": r.status}
+            return json.loads(body, parse_constant=_reject_json_constant) if body else {"_status": r.status}
     except urllib.error.HTTPError as e:
         return {"_http": e.code, "_body": e.read().decode()[:300]}
 
