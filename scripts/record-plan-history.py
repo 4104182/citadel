@@ -10,11 +10,10 @@ restart (ADR-032 verification item 3). Re-record after an intended change:
 
 from __future__ import annotations
 
-from typing import Any
-
 import asyncio
 import json
 from pathlib import Path
+from typing import Any
 
 from tests.test_planned_run import INDEPENDENT, run
 
@@ -46,7 +45,9 @@ def main() -> None:
     data = json.loads(script.history.to_json(), parse_constant=_reject_json_constant)
     _scrub(data)
     FIXTURE.parent.mkdir(parents=True, exist_ok=True)
-    FIXTURE.write_text(json.dumps(data, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8")
+    FIXTURE.write_text(
+        json.dumps(data, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8"
+    )
     print(f"recorded {len(data['events'])} events to {FIXTURE}")
 
 

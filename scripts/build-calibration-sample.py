@@ -428,7 +428,9 @@ def _restamped(call: dict[str, Any], attempt: int) -> dict[str, Any]:
 
 def _apply(base_case: dict[str, Any], edit: dict[str, Any]) -> list[dict[str, Any]]:
     """The mutated event stream, keeping the shape `check_events` validates."""
-    events = json.loads(json.dumps(base_case["events"], allow_nan=False), parse_constant=_reject_json_constant)
+    events = json.loads(
+        json.dumps(base_case["events"], allow_nan=False), parse_constant=_reject_json_constant
+    )
     start = _event(events, "run.start")
     end = _event(events, "run.end")
     assert start and end, f"{base_case['id']}: a trajectory needs a start and an end"
@@ -523,7 +525,9 @@ def _item(
 
 
 def build() -> dict[str, Any]:
-    golden: dict[str, Any] = json.loads(GOLDEN.read_text(encoding="utf-8"), parse_constant=_reject_json_constant)
+    golden: dict[str, Any] = json.loads(
+        GOLDEN.read_text(encoding="utf-8"), parse_constant=_reject_json_constant
+    )
     cases = {case["id"]: case for case in golden["cases"]}
 
     items: list[dict[str, Any]] = []
@@ -578,7 +582,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.check:
-        sample = json.loads(SAMPLE.read_text(encoding="utf-8"), parse_constant=_reject_json_constant)
+        sample = json.loads(
+            SAMPLE.read_text(encoding="utf-8"), parse_constant=_reject_json_constant
+        )
         problems = validate(sample)
         if problems:
             for problem in problems:

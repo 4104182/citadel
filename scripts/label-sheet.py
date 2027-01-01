@@ -179,7 +179,10 @@ def main(argv: list[str] | None = None) -> int:
 
         if form(target.read_text(encoding="utf-8")) != form(sheet):
             problems.append(f"{target.relative_to(ROOT)} is stale: run scripts/label-sheet.py")
-        if json.loads(keyfile.read_text(encoding="utf-8"), parse_constant=_reject_json_constant) != key:
+        if (
+            json.loads(keyfile.read_text(encoding="utf-8"), parse_constant=_reject_json_constant)
+            != key
+        ):
             problems.append(f"{keyfile.relative_to(ROOT)} is stale: run scripts/label-sheet.py")
         for problem in problems:
             print(f"sheet: {problem}", file=sys.stderr)

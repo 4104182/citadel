@@ -813,7 +813,9 @@ class ToolActivities:
         )
         try:
             with open_url(request, timeout=60) as response:
-                payload: dict[str, Any] = json.loads(response.read(), parse_constant=_reject_json_constant)
+                payload: dict[str, Any] = json.loads(
+                    response.read(), parse_constant=_reject_json_constant
+                )
         except urllib.error.HTTPError as exc:
             # A tool service that answered is deterministic: retrying the same
             # request would get the same answer, and for a write it could repeat

@@ -178,7 +178,9 @@ def _alias_map() -> dict[str, Any]:
     path = os.environ.get("CITADEL_MODEL_ALIASES", "").strip()
     try:
         if path:
-            raw = json.loads(Path(path).read_text(encoding="utf-8"), parse_constant=_reject_json_constant)
+            raw = json.loads(
+                Path(path).read_text(encoding="utf-8"), parse_constant=_reject_json_constant
+            )
         else:
             raw = json.loads(
                 resources.files("citadel.policy")

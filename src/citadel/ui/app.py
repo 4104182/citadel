@@ -828,11 +828,9 @@ def create_app(
         )
         # nosemgrep: python.django.security.injection.raw-html-format.raw-html-format
         body += "<h2>Diff</h2>" + _diff_view(tool, row["diff"], row["diff_error"])
+        arguments = json.dumps(row["arguments"], indent=2, sort_keys=True, allow_nan=False)
         # nosemgrep: python.django.security.injection.raw-html-format.raw-html-format
-        body += (
-            "<h2>Arguments</h2>"
-            + f"<pre>{_esc(json.dumps(row['arguments'], indent=2, sort_keys=True, allow_nan=False))}</pre>"
-        )
+        body += "<h2>Arguments</h2>" + f"<pre>{_esc(arguments)}</pre>"
         if can_decide:
             csrf = _esc(session.get("csrf", ""))
             body += (

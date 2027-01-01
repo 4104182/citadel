@@ -39,7 +39,11 @@ def call(url: str, data: bytes | None, headers: dict[str, str], method: str = "G
     try:
         with open_url(req, timeout=20) as r:
             body = r.read()
-            return json.loads(body, parse_constant=_reject_json_constant) if body else {"_status": r.status}
+            return (
+                json.loads(body, parse_constant=_reject_json_constant)
+                if body
+                else {"_status": r.status}
+            )
     except urllib.error.HTTPError as e:
         return {"_http": e.code, "_body": e.read().decode()[:300]}
 

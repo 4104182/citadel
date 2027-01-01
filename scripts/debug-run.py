@@ -46,8 +46,6 @@ not answer.
 
 from __future__ import annotations
 
-from typing import Any
-
 import argparse
 import base64
 import json
@@ -143,6 +141,8 @@ def compose(service: str, *argv: str, stdin: str = "", missing: str = "") -> str
         )
     except FileNotFoundError as exc:
         raise Unavailable("docker is not on PATH") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise Unavailable(f"{service} did not answer in {exc.timeout:.0f} seconds") from exc
     if done.returncode != 0:
         if missing and missing in done.stderr:
             return ""
@@ -162,7 +162,11 @@ def ledger(run_id: str) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
     )
     lines = out.splitlines()
     row = json.loads(lines[0], parse_constant=_reject_json_constant) if lines else None
-    events = json.loads(lines[1], parse_constant=_reject_json_constant) if len(lines) > 1 and lines[1].strip() else []
+    events = (
+        json.loads(lines[1], parse_constant=_reject_json_constant)
+        if len(lines) > 1 and lines[1].strip()
+        else []
+    )
     for event in events:
         event["payload"] = redacted(event.get("payload") or {})
     return row, events
@@ -193,7 +197,9 @@ def workflow_input(run_id: str) -> dict[str, Any] | None:
     payloads = (started or {}).get("input", {}).get("payloads") or []
     if not payloads:
         return None
-    body = json.loads(base64.b64decode(payloads[0]["data"]).decode("utf-8"), parse_constant=_reject_json_constant)
+    body = json.loads(
+        base64.b64decode(payloads[0]["data"]).decode("utf-8"), parse_constant=_reject_json_constant
+    )
     clean: dict[str, Any] = redacted(body)
     return clean
 
@@ -345,6 +351,11 @@ def post_issue(issue: int, body: str) -> str:
         )
     except FileNotFoundError as exc:
         raise Unavailable("gh is not on PATH") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise Unavailable(
+            f"gh did not answer in {exc.timeout:.0f} seconds; the comment may be posted, "
+            f"so look at issue {issue} before trying again"
+        ) from exc
     if done.returncode != 0:
         detail = done.stderr.strip().splitlines()
         raise Unavailable(detail[-1] if detail else f"gh exited {done.returncode}")
@@ -507,7 +518,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"debug-run: no run {run_id} in the ledger", file=sys.stderr)
         return 1
     if args.json:
-        print(json.dumps(document(run_id, run, events, task), indent=2, sort_keys=True, allow_nan=False))
+        print(
+            json.dumps(
+                document(run_id, run, events, task), indent=2, sort_keys=True, allow_nan=False
+            )
+        )
     elif args.markdown:
         print(report(document(run_id, run, events, task)), end="")
     elif args.issue is not None:

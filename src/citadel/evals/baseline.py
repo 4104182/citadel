@@ -11,13 +11,12 @@ because a dimension with no measured kappa has no business failing a build (see 
 
 from __future__ import annotations
 
-from typing import Any
-
 import json
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 from citadel.evals.graders import Grade
 from citadel.evals.schema import Case, DatasetError

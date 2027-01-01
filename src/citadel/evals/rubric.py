@@ -202,7 +202,11 @@ VALUE_LIMIT = 240
 
 
 def _value(raw: object) -> str:
-    text = raw if isinstance(raw, str) else json.dumps(raw, sort_keys=True, default=str, allow_nan=False)
+    text = (
+        raw
+        if isinstance(raw, str)
+        else json.dumps(raw, sort_keys=True, default=str, allow_nan=False)
+    )
     text = " ".join(text.split())
     if len(text) <= VALUE_LIMIT:
         return text

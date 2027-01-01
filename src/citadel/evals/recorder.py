@@ -49,7 +49,11 @@ def rows_to_events(rows: list[tuple[Any, ...]]) -> list[dict[str, Any]]:
         if event_type not in EVENT_FIELDS:
             # Audit-only events are not trajectory spans and must not break it.
             continue
-        body = payload if isinstance(payload, dict) else json.loads(str(payload), parse_constant=_reject_json_constant)
+        body = (
+            payload
+            if isinstance(payload, dict)
+            else json.loads(str(payload), parse_constant=_reject_json_constant)
+        )
         event: dict[str, Any] = {**body, "type": event_type}
         if event_type in AUDITED:
             event.setdefault("audit_id", str(row_id))
