@@ -187,7 +187,7 @@ def main(argv: list[str] | None = None) -> int:
 
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(sheet, encoding="utf-8")
-    keyfile.write_text(json.dumps(key, indent=2) + "\n", encoding="utf-8")
+    keyfile.write_text(json.dumps(key, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     print(f"sheet: {len(key['items'])} items -> {target.relative_to(ROOT)}")
     return 0
 

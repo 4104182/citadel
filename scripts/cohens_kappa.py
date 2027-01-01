@@ -96,7 +96,7 @@ def main(argv: list[str] | None = None) -> int:
     result["confusions"] = confusions(pairs)
 
     if args.json:
-        print(json.dumps(result, indent=2))
+        print(json.dumps(result, indent=2, allow_nan=False))
     else:
         print(f"items              {result['n']}")
         print(f"observed agreement {result['observed_agreement']}")

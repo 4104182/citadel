@@ -95,7 +95,7 @@ def main() -> int:
                             {"type": "password", "value": password, "temporary": False}
                         ],
                     }
-                ).encode(),
+                , allow_nan=False).encode(),
                 hdr,
                 "POST",
             )
@@ -105,7 +105,7 @@ def main() -> int:
 
         call(
             f"{base}/users/{uid}/role-mappings/realm",
-            json.dumps([roles[r] for r in wanted if r in roles]).encode(),
+            json.dumps([roles[r] for r in wanted if r in roles], allow_nan=False).encode(),
             hdr,
             "POST",
         )

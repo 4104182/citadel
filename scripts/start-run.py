@@ -202,7 +202,7 @@ def run_body(
 def submit(token: str, body: dict[str, Any]) -> dict[str, Any]:
     request = urllib.request.Request(
         f"{API_URL}/runs",
-        data=json.dumps(body).encode(),
+        data=json.dumps(body, allow_nan=False).encode(),
         headers={"Content-Type": "application/json", "Authorization": f"Bearer {token}"},
         method="POST",
     )
