@@ -89,6 +89,7 @@ def docker_ps() -> str:
         capture_output=True,
         text=True,
         check=False,
+        timeout=30,
     )
     if result.returncode != 0:
         raise SystemExit(f"docker ps failed: {result.stderr.strip()}")
@@ -136,6 +137,7 @@ def main(argv: list[str] | None = None) -> int:
         ],
         cwd=ROOT,
         check=False,
+        timeout=120,
     )
     return result.returncode
 

@@ -72,7 +72,7 @@ def repo_root() -> Path:
 def run_check(repo: Path) -> int:
     """Run the documented target in the repository; its exit code is the verdict."""
     try:
-        return int(subprocess.run(COMMAND, cwd=repo, check=False).returncode)
+        return int(subprocess.run(COMMAND, cwd=repo, check=False, timeout=120).returncode)
     except OSError as exc:  # sops or make missing: could not check, not drift
         print(f"cannot run {COMMAND[0]}: {exc}", file=sys.stderr)
         return 2
@@ -84,6 +84,7 @@ def syslog(priority: str, message: str) -> None:
         subprocess.run(
             ["logger", "-p", f"user.{priority}", "-t", TAG, message],
             check=False,
+            timeout=30,
         )
     except OSError:
         # No logger on this host is not a reason to lose the alert.

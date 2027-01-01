@@ -44,6 +44,7 @@ def tracked_markdown() -> list[Path]:
         capture_output=True,
         text=True,
         check=False,
+        timeout=30,
     )
     if proc.returncode != 0:
         return sorted(ROOT.rglob("*.md"))

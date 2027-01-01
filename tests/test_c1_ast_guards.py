@@ -107,5 +107,22 @@ class C1AstGuardTests(unittest.TestCase):
         )
 
 
+    def test_no_subprocess_calls_without_timeout(self) -> None:
+        violations: list[str] = []
+        for rel in _active_python_files():
+            tree = ast.parse((REPO_ROOT / rel).read_text(encoding="utf-8"), filename=rel)
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call):
+                    continue
+                name = _dotted_name(node.func)
+                if name in (
+                    "subprocess.run",
+                    "subprocess.check_output",
+                    "subprocess.check_call",
+                ) and not _has_keyword(node, "timeout"):
+                    violations.append(f"{rel}:{node.lineno} {name}")
+        self.assertEqual(violations, [], f"subprocess calls without timeout=: {violations}")
+
+
 if __name__ == "__main__":
     unittest.main()

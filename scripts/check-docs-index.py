@@ -48,6 +48,7 @@ def docs_pages() -> list[Path]:
         capture_output=True,
         text=True,
         check=False,
+        timeout=30,
     )
     if proc.returncode != 0:
         names = [str(path.relative_to(ROOT)) for path in sorted((ROOT / "docs").rglob("*.md"))]
