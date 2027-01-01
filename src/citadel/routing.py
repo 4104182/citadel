@@ -40,6 +40,10 @@ FALLBACK: Final = "fallback"
 RULE_FIELDS: Final = frozenset({"id", "agent", "kind", "pattern"})
 
 
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 class RoutingError(RuntimeError):
     """The routing table cannot be trusted: a deployment fault, not a bad request."""
 
@@ -176,7 +180,7 @@ def load_table(*, installed_packs: frozenset[str] | None = None) -> RoutingTable
     """The packaged table, validated against the packs this deployment has."""
     try:
         material = resources.files("citadel.policy").joinpath(TABLE_FILE).read_bytes()
-        raw = json.loads(material)
+        raw = json.loads(material, parse_constant=_reject_json_constant)
     except (OSError, ValueError) as exc:
         raise RoutingError(f"routing table unreadable: {exc}") from exc
     if not isinstance(raw, Mapping):

@@ -66,6 +66,10 @@ SECURE_PREFIX: Final = "__Host-"
 _SECURE_FALSY = frozenset({"0", "false", "no", "off"})
 
 
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 def _cookie_secure(configured: bool | None) -> bool:
     """Whether console cookies are Secure and `__Host-` prefixed.
 
@@ -471,7 +475,7 @@ def create_app(
         )
         try:
             with open_url(request, timeout=10) as response:
-                payload = json.loads(response.read())
+                payload = json.loads(response.read(), parse_constant=_reject_json_constant)
         except urllib.error.HTTPError as exc:
             raise HTTPException(
                 status_code=502, detail=f"token endpoint refused: {exc.code}"
@@ -584,7 +588,7 @@ def create_app(
         )
         try:
             with open_url(request, timeout=10) as response:
-                return json.loads(response.read())
+                return json.loads(response.read(), parse_constant=_reject_json_constant)
         except urllib.error.HTTPError as exc:
             if exc.code == 403:
                 raise HTTPException(status_code=403, detail="no console role") from exc

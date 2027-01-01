@@ -47,6 +47,10 @@ REFUSED: Final = "tool.registration_refused"
 REVIEWED: Final = "the description is the reviewed one"
 
 
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 class Ledger(Protocol):
     """The slice of `AuditLedger` this module needs."""
 
@@ -80,7 +84,8 @@ def load_pins() -> dict[str, str]:
     raw = json.loads(
         resources.files("citadel.tools")
         .joinpath("description_pins.json")
-        .read_text(encoding="utf-8")
+        .read_text(encoding="utf-8"),
+        parse_constant=_reject_json_constant,
     )
     return {str(name): str(digest) for name, digest in raw.get("pins", {}).items()}
 
