@@ -21,7 +21,7 @@ EXIT_UNAVAILABLE: Final = 4
 def emit(payload: dict[str, object], *, as_json: bool, text: str) -> None:
     """The one place a subcommand decides between a person and a pipe."""
     if as_json:
-        print(json.dumps(payload, indent=2, sort_keys=True))
+        print(json.dumps(payload, indent=2, sort_keys=True, allow_nan=False))
     else:
         print(text, end="" if text.endswith("\n") else "\n")
     sys.stdout.flush()

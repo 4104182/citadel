@@ -240,7 +240,7 @@ def _output_object_problems(where: str, output: object) -> list[str]:
         return []
     if not isinstance(output, dict):
         return [f"{where} tool.call: output must be an object"]
-    size = len(json.dumps(output, ensure_ascii=False).encode("utf-8"))
+    size = len(json.dumps(output, ensure_ascii=False, allow_nan=False).encode("utf-8"))
     if size > EVENT_TEXT_LIMIT:
         return [f"{where} tool.call: output is {size} bytes, over the {EVENT_TEXT_LIMIT} cap"]
     return []

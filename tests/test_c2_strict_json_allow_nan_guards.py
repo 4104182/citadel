@@ -22,6 +22,17 @@ TARGET_FILES = (
     REPO_ROOT / Path("scripts", "model_smoke.py"),
     REPO_ROOT / Path("scripts", "record-plan-history.py"),
     REPO_ROOT / Path("scripts", "start-run.py"),
+    REPO_ROOT / Path("scripts", "strip-suppressed-sarif.py"),
+    REPO_ROOT / Path("src", "citadel", "api", "app.py"),
+    REPO_ROOT / Path("src", "citadel", "audit.py"),
+    REPO_ROOT / Path("src", "citadel", "cache.py"),
+    REPO_ROOT / Path("src", "citadel", "cli", "console.py"),
+    REPO_ROOT / Path("src", "citadel", "dlp.py"),
+    REPO_ROOT / Path("src", "citadel", "evals", "baseline.py"),
+    REPO_ROOT / Path("src", "citadel", "evals", "recorder.py"),
+    REPO_ROOT / Path("src", "citadel", "evals", "rubric.py"),
+    REPO_ROOT / Path("src", "citadel", "evals", "runner.py"),
+    REPO_ROOT / Path("src", "citadel", "evals", "schema.py"),
 )
 
 

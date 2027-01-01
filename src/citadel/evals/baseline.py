@@ -274,7 +274,7 @@ def _row_payload(item: Row) -> dict[str, object]:
 
 def flush(path: Path, payload: dict[str, object]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8")
 
 
 def _columns(rows: list[Row], current: Row | None) -> list[tuple[str, dict[str, Score]]]:

@@ -92,7 +92,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     if args.json:
-        print(json.dumps([asdict(item) for item in grades], indent=2))
+        print(json.dumps([asdict(item) for item in grades], indent=2, allow_nan=False))
     else:
         for item in grades:
             if item.passed:

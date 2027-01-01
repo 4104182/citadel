@@ -98,7 +98,7 @@ class CacheKey:
             },
             sort_keys=True,
             separators=(",", ":"),
-        )
+         allow_nan=False)
         return "sha256:" + hashlib.sha256(material.encode("utf-8")).hexdigest()
 
 

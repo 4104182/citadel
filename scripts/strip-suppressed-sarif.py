@@ -46,7 +46,7 @@ def main(argv: list[str]) -> int:
         return 0
     document: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"), parse_constant=_reject_json_constant)
     dropped = strip(document)
-    path.write_text(json.dumps(document), encoding="utf-8")
+    path.write_text(json.dumps(document, allow_nan=False), encoding="utf-8")
     print(f"suppressed results dropped: {dropped}")
     return 0
 

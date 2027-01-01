@@ -49,7 +49,7 @@ def _reject_json_constant(value: str) -> Any:
 
 
 def canonical(payload: dict[str, Any]) -> str:
-    return json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str)
+    return json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str, allow_nan=False)
 
 
 def event_hash(
