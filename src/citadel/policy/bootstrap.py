@@ -199,7 +199,7 @@ def existing_tuples(api_url: str, store_id: str) -> set[tuple[str, str, str]]:
             body["continuation_token"] = token
         req = urllib.request.Request(
             f"{api_url}/stores/{store_id}/read",
-            data=json.dumps(body).encode(),
+            data=json.dumps(body, allow_nan=False).encode(),
             headers={"Content-Type": "application/json", **auth_headers()},
             method="POST",
         )

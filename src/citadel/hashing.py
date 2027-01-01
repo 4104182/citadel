@@ -9,5 +9,5 @@ from typing import Any
 
 
 def arguments_hash(arguments: Mapping[str, Any]) -> str:
-    body = json.dumps(arguments, sort_keys=True, separators=(",", ":"))
+    body = json.dumps(arguments, sort_keys=True, separators=(",", ":"), allow_nan=False)
     return hashlib.sha256(body.encode("utf-8")).hexdigest()

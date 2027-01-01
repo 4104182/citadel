@@ -170,7 +170,7 @@ def execute(
     # caller reads - so a secret inside an illegal argument would otherwise be
     # echoed back without the detector ever seeing it.
     reports: list[dict[str, Any]] = []
-    arguments = json.dumps(request.arguments, ensure_ascii=False)
+    arguments = json.dumps(request.arguments, ensure_ascii=False, allow_nan=False)
     context = {
         "tenant_id": claims.tenant_id,
         "run_id": claims.run_id,

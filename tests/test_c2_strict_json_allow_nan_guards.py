@@ -33,6 +33,16 @@ TARGET_FILES = (
     REPO_ROOT / Path("src", "citadel", "evals", "rubric.py"),
     REPO_ROOT / Path("src", "citadel", "evals", "runner.py"),
     REPO_ROOT / Path("src", "citadel", "evals", "schema.py"),
+    REPO_ROOT / Path("src", "citadel", "hashing.py"),
+    REPO_ROOT / Path("src", "citadel", "limits.py"),
+    REPO_ROOT / Path("src", "citadel", "mlflow_bootstrap.py"),
+    REPO_ROOT / Path("src", "citadel", "model", "client.py"),
+    REPO_ROOT / Path("src", "citadel", "model", "loop.py"),
+    REPO_ROOT / Path("src", "citadel", "operator", "app.py"),
+    REPO_ROOT / Path("src", "citadel", "plans.py"),
+    REPO_ROOT / Path("src", "citadel", "policy", "bootstrap.py"),
+    REPO_ROOT / Path("src", "citadel", "prompts.py"),
+    REPO_ROOT / Path("src", "citadel", "research", "client.py"),
 )
 
 

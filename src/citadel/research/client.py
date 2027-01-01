@@ -97,7 +97,7 @@ def search_web(
 
 
 def _fetcher_payload(url: str, base_url: str, opener: Opener | None) -> object:
-    body = json.dumps({"url": url}).encode()
+    body = json.dumps({"url": url}, allow_nan=False).encode()
     request = Request(
         f"{base_url.rstrip('/')}/fetch",
         data=body,
