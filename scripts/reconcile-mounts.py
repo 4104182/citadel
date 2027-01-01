@@ -30,6 +30,10 @@ WORKING_DIR = "com.docker.compose.project.working_dir"
 SERVICE = "com.docker.compose.service"
 
 
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 def _docker(*args: str) -> str:
     done = subprocess.run(["docker", *args], capture_output=True, text=True, check=False, timeout=60)
     if done.returncode != 0:
@@ -77,7 +81,7 @@ def main(argv: list[str]) -> int:
     ids = _docker("compose", "ps", "-aq").split()
     if not ids:
         return 0
-    items = json.loads(_docker("inspect", *ids))
+    items = json.loads(_docker("inspect", *ids), parse_constant=_reject_json_constant)
     for container in stale_containers(items, here):
         name = str(container.get("Name", "")).lstrip("/")
         labels = _labels(container)

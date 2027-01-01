@@ -34,6 +34,13 @@ PATCHED_JSON_FILES = (
     "scripts/debug-run.py",
     "scripts/judge-sample.py",
     "scripts/label-merge.py",
+    "scripts/label-sheet.py",
+    "scripts/mlflow-gateway-bootstrap.py",
+    "scripts/read-eval-samples.py",
+    "scripts/reconcile-mounts.py",
+    "scripts/record-plan-history.py",
+    "scripts/start-run.py",
+    "scripts/strip-suppressed-sarif.py",
 )
 
 
@@ -171,6 +178,23 @@ class C1AstGuardTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 json.loads(f'{{"x": {bad}}}', parse_constant=_reject)
         self.assertEqual(json.loads('{"x": 1.5}', parse_constant=_reject), {"x": 1.5})
+
+
+    def test_all_active_json_calls_require_parse_constant(self) -> None:
+        violations: list[str] = []
+        for rel in _active_python_files():
+            tree = ast.parse((REPO_ROOT / rel).read_text(encoding="utf-8"), filename=rel)
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call):
+                    continue
+                name = _dotted_name(node.func)
+                if name in ("json.loads", "json.load") and not _has_keyword(node, "parse_constant"):
+                    violations.append(f"{rel}:{node.lineno} {name}")
+        self.assertEqual(
+            violations,
+            [],
+            f"json.load/loads without parse_constant in active files: {violations}",
+        )
 
 
 if __name__ == "__main__":

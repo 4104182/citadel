@@ -10,6 +10,8 @@ restart (ADR-032 verification item 3). Re-record after an intended change:
 
 from __future__ import annotations
 
+from typing import Any
+
 import asyncio
 import json
 from pathlib import Path
@@ -20,6 +22,10 @@ FIXTURE = Path(__file__).resolve().parent.parent / "tests" / "fixtures" / "plann
 # The host and clock the recording ran on are not part of what is being proven, and a
 # diff of them would be noise on every re-record.
 _VOLATILE = frozenset({"identity"})
+
+
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
 
 
 def _scrub(node: object) -> None:
@@ -37,7 +43,7 @@ def _scrub(node: object) -> None:
 def main() -> None:
     _, script = asyncio.run(run(nodes=INDEPENDENT))
     assert script.history is not None
-    data = json.loads(script.history.to_json())
+    data = json.loads(script.history.to_json(), parse_constant=_reject_json_constant)
     _scrub(data)
     FIXTURE.parent.mkdir(parents=True, exist_ok=True)
     FIXTURE.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")

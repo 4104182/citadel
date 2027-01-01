@@ -39,6 +39,10 @@ DEFINITION_NAME = "omniroute-fast"
 ENDPOINT_NAME = "omniroute"
 
 
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 def open_request(request: urllib.request.Request) -> bytes:
     """Send it and hand back the body. The one place a connection is opened."""
     # The rule's premise is an actor-controlled URL. This one cannot be: the host is the
@@ -56,12 +60,12 @@ def post(path: str, body: dict[str, Any] | None = None, *, method: str = "POST")
         BASE + path, data=data, method=method, headers={"Content-Type": "application/json"}
     )
     try:
-        return 200, json.loads(open_request(request) or b"{}")
+        return 200, json.loads(open_request(request) or b"{}", parse_constant=_reject_json_constant)
     except urllib.error.HTTPError as exc:
         raw = exc.read().decode(errors="replace")
         try:
-            return exc.code, json.loads(raw)
-        except json.JSONDecodeError:
+            return exc.code, json.loads(raw, parse_constant=_reject_json_constant)
+        except ValueError:
             return exc.code, {"raw": raw[:400]}
 
 
