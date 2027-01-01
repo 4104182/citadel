@@ -108,12 +108,16 @@ def parse_reply(payload: Mapping[str, Any], *, latency_ms: int) -> Reply:
     )
 
 
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 def _arguments(raw: object) -> dict[str, Any]:
     if isinstance(raw, Mapping):
         return dict(raw)
     if isinstance(raw, str) and raw.strip():
         try:
-            loaded = json.loads(raw)
+            loaded = json.loads(raw, parse_constant=_reject_json_constant)
         except ValueError:
             return {}
         if isinstance(loaded, Mapping):
@@ -211,7 +215,7 @@ class OmniRouteClient:
         latency_ms = int((time.monotonic() - started) * 1000)
 
         try:
-            body = json.loads(raw)
+            body = json.loads(raw, parse_constant=_reject_json_constant)
         except ValueError as exc:
             raise ModelUnavailable("gateway returned unparseable JSON") from exc
         if not isinstance(body, Mapping):

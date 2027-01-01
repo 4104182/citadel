@@ -44,6 +44,10 @@ class AuditRef:
     hash: str
 
 
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 def canonical(payload: dict[str, Any]) -> str:
     return json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str)
 
@@ -123,7 +127,15 @@ class AuditLedger:
             seq, event_type, actor_type, actor_id, payload, prev_hash, stored = row
             if int(seq) != index:
                 return False, len(rows)
-            body = canonical(payload if isinstance(payload, dict) else json.loads(payload))
+            try:
+                parsed = (
+                    payload
+                    if isinstance(payload, dict)
+                    else json.loads(payload, parse_constant=_reject_json_constant)
+                )
+            except ValueError:
+                return False, len(rows)
+            body = canonical(parsed)
             recomputed = event_hash(
                 prev_hash=str(prev_hash),
                 tenant_id=tenant_id,

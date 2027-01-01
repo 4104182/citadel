@@ -25,7 +25,7 @@ import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass
-from typing import BinaryIO, Final
+from typing import Any, BinaryIO, Final
 
 from citadel.tools.bounds import DEFAULT_OUTPUT_LIMIT
 
@@ -185,13 +185,20 @@ sys.stdout.flush()
 """.replace("__ROOTS__", repr(_SAFE_ROOTS)).replace("__LIMITS__", repr(_LIMITS))
 
 
+def _reject_json_constant(value: str) -> Any:
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 def _parse(raw: bytes) -> CodeResult | None:
     marker = b"\x1eCITADEL-CODE-RESULT "
     index = raw.rfind(marker)
     if index < 0:
         return None
     try:
-        payload = json.loads(raw[index + len(marker) :].decode("utf-8", errors="replace"))
+        payload = json.loads(
+            raw[index + len(marker) :].decode("utf-8", errors="replace"),
+            parse_constant=_reject_json_constant,
+        )
     except ValueError:
         return None
     if not isinstance(payload, dict):
