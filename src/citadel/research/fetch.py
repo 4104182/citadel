@@ -89,7 +89,11 @@ def _connect(
             host, port, timeout=timeout, context=context
         )
         sock = socket.create_connection((address, port), timeout)
-        connection.sock = context.wrap_socket(sock, server_hostname=host)
+        try:
+            connection.sock = context.wrap_socket(sock, server_hostname=host)
+        except BaseException:
+            sock.close()
+            raise
         return connection
     connection = http.client.HTTPConnection(host, port, timeout=timeout)
     connection.sock = socket.create_connection((address, port), timeout)
@@ -131,7 +135,10 @@ def _hop(target: Target, connection: Any, max_bytes: int) -> tuple[str | None, s
     status = response.status
     content_type = (response.getheader("Content-Type") or "").split(";")[0].strip().lower()
     if 300 <= status < 400:
-        return response.getheader("Location"), content_type, b"", False
+        location = response.getheader("Location")
+        if not location or not location.strip():
+            raise FetchFailed(f"HTTP {status} without Location header", status)
+        return location, content_type, b"", False
     if not 200 <= status < 300:
         raise FetchFailed(f"HTTP {status}", status)
     if content_type not in ALLOWED_TYPES:

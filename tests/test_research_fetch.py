@@ -160,3 +160,36 @@ def test_extraction_returns_the_title_and_the_readable_text() -> None:
     assert document.title == "Runbook"
     assert "30-second check" in document.text
     assert document.truncated is False
+
+
+def test_redirect_without_location_is_refused() -> None:
+    with pytest.raises(FetchFailed) as caught:
+        fetch(
+            "https://example.com/redirect",
+            connect=connect(FakeResponse(302, {"Content-Type": "text/html"}, b"")),
+            resolver=resolver,
+        )
+    assert caught.value.status == 302
+
+
+def test_connect_closes_socket_when_tls_wrap_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    from citadel.research import fetch as fetch_mod
+
+    closed: list[bool] = []
+
+    class FakeSocket:
+        def close(self) -> None:
+            closed.append(True)
+
+    class FakeContext:
+        minimum_version: object = None
+
+        def wrap_socket(self, _sock: object, server_hostname: str) -> object:
+            raise OSError(f"tls handshake failed for {server_hostname}")
+
+    monkeypatch.setattr(fetch_mod.ssl, "create_default_context", lambda: FakeContext())
+    monkeypatch.setattr(fetch_mod.socket, "create_connection", lambda *_a, **_kw: FakeSocket())
+
+    with pytest.raises(OSError, match="tls handshake failed"):
+        fetch_mod._connect("https", "example.com", "93.184.216.34", 443, 5.0)
+    assert closed == [True]
