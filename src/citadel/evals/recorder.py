@@ -85,7 +85,7 @@ def main(argv: list[str] | None = None) -> int:
         print("incomplete trajectory: " + "; ".join(problems), file=sys.stderr)
         return 1
 
-    text = json.dumps(events, indent=2)
+    text = json.dumps(events, indent=2, allow_nan=False)
     if args.out is not None:
         args.out.write_text(text + "\n")
     else:

@@ -299,7 +299,7 @@ def _analyze(text: str, analyzer_url: str, opener: Opener) -> Any:  # noqa: ANN4
             "score_threshold": SCORE_THRESHOLD,
             "ad_hoc_recognizers": list(PII_RECOGNIZERS),
         }
-    ).encode()
+    , allow_nan=False).encode()
     request = Request(
         f"{analyzer_url.rstrip('/')}/analyze",
         data=body,

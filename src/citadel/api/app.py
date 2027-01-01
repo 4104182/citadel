@@ -1135,7 +1135,7 @@ def create_app(
         # operator re-checks at execution; this closes the earlier surface.
         try:
             dlp.gate(
-                json.dumps(body.arguments, ensure_ascii=False),
+                json.dumps(body.arguments, ensure_ascii=False, allow_nan=False),
                 surface="input",
                 analyzer_url=DLP_URL,
             )
