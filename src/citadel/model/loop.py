@@ -188,7 +188,7 @@ def _assistant_turn(reply: Reply) -> dict[str, Any]:
 
 
 def _json(arguments: Mapping[str, Any]) -> str:
-    return json.dumps(dict(arguments), sort_keys=True)
+    return json.dumps(dict(arguments), sort_keys=True, allow_nan=False)
 
 
 def _labelled(tool: str, text: str) -> tuple[str, tuple[str, ...]]:

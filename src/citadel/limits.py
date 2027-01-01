@@ -25,7 +25,7 @@ MAX_ARGUMENTS_BYTES: Final = 64 * 1024
 
 def arguments_size(arguments: dict[str, Any]) -> int:
     """The UTF-8 size of the JSON this deployment would serialise and gate."""
-    return len(json.dumps(arguments, ensure_ascii=False).encode("utf-8"))
+    return len(json.dumps(arguments, ensure_ascii=False, allow_nan=False).encode("utf-8"))
 
 
 def _bounded_arguments(arguments: dict[str, Any]) -> dict[str, Any]:

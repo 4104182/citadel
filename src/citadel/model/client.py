@@ -202,7 +202,7 @@ class OmniRouteClient:
 
         request = Request(
             f"{self.base_url}/v1/chat/completions",
-            data=json.dumps(payload).encode(),
+            data=json.dumps(payload, allow_nan=False).encode(),
             headers=headers,
             method="POST",
         )

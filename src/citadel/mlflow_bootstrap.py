@@ -28,7 +28,7 @@ def _reject_json_constant(value: str) -> Any:
 def _call(path: str, body: dict[str, Any] | None = None, base: str = BASE) -> dict[str, Any]:
     request = urllib.request.Request(
         f"{base}{path}",
-        data=json.dumps(body).encode() if body is not None else None,
+        data=json.dumps(body, allow_nan=False).encode() if body is not None else None,
         headers={"Content-Type": "application/json"},
         method="POST" if body is not None else "GET",
     )

@@ -71,7 +71,7 @@ def _digest(nodes: tuple[PlanNode, ...]) -> str:
         sort_keys=True,
         separators=(",", ":"),
         ensure_ascii=False,
-    )
+     allow_nan=False)
     return "sha256:" + hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
