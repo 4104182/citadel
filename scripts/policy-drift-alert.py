@@ -73,7 +73,9 @@ def run_check(repo: Path) -> int:
     """Run the documented target in the repository; its exit code is the verdict."""
     try:
         return int(subprocess.run(COMMAND, cwd=repo, check=False, timeout=120).returncode)
-    except OSError as exc:  # sops or make missing: could not check, not drift
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        # sops missing, or a store that never answers: could not check, not drift.
+        # Without this a hung check ends in a traceback and nobody gets the alert.
         print(f"cannot run {COMMAND[0]}: {exc}", file=sys.stderr)
         return 2
 
@@ -86,8 +88,8 @@ def syslog(priority: str, message: str) -> None:
             check=False,
             timeout=30,
         )
-    except OSError:
-        # No logger on this host is not a reason to lose the alert.
+    except (OSError, subprocess.TimeoutExpired):
+        # No logger on this host, or a stuck one, is not a reason to lose the alert.
         print(f"{TAG}: {message}", file=sys.stderr)
 
 

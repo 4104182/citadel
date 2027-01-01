@@ -15,6 +15,7 @@ that becomes a system message, and system messages are DLP-gated like prompts.
 
 from __future__ import annotations
 
+import contextlib
 import errno
 import hashlib
 import json
@@ -165,7 +166,11 @@ def write_manifests(root: Path | None = None) -> list[Path]:
         path = folder / MANIFEST
         if path.is_symlink():
             raise SkillPackError(f"{path} is a symlink; refusing to lock through it")
-        current = json.loads(path.read_text(encoding="utf-8"), parse_constant=_reject_json_constant) if path.exists() else {}
+        current = (
+            json.loads(path.read_text(encoding="utf-8"), parse_constant=_reject_json_constant)
+            if path.exists()
+            else {}
+        )
         manifest = {
             "agent": folder.name,
             "pack": current.get("pack", f"{folder.name}-1.0.0"),
@@ -268,10 +273,8 @@ def _read_nofollow(path: Path) -> bytes:
     try:
         handle = os.fdopen(fd, "rb")
     except BaseException:
-        try:
+        with contextlib.suppress(OSError):
             os.close(fd)
-        except OSError:
-            pass
         raise
     with handle:
         return handle.read()

@@ -137,7 +137,9 @@ def main(argv: list[str] | None = None) -> int:
         ],
         cwd=ROOT,
         check=False,
-        timeout=120,
+        # No limit: embedding the whole corpus can take many minutes, and stopping the
+        # client in the middle leaves the index half pruned.
+        timeout=None,
     )
     return result.returncode
 

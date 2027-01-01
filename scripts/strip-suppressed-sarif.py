@@ -44,7 +44,9 @@ def main(argv: list[str]) -> int:
         # alone: this script is not the reason the job is red.
         print(f"no {path} to clean; nothing was uploaded from it")
         return 0
-    document: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"), parse_constant=_reject_json_constant)
+    document: dict[str, Any] = json.loads(
+        path.read_text(encoding="utf-8"), parse_constant=_reject_json_constant
+    )
     dropped = strip(document)
     path.write_text(json.dumps(document, allow_nan=False), encoding="utf-8")
     print(f"suppressed results dropped: {dropped}")

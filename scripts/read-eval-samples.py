@@ -178,7 +178,11 @@ def dataset_ids(dsn: str, tenant_id: str) -> list[str]:
         rows = conn.execute(LEDGER_SQL, (tenant_id,)).fetchall()
     seen: list[str] = []
     for (payload,) in rows:
-        body = payload if isinstance(payload, dict) else json.loads(str(payload), parse_constant=_reject_json_constant)
+        body = (
+            payload
+            if isinstance(payload, dict)
+            else json.loads(str(payload), parse_constant=_reject_json_constant)
+        )
         found = body.get("dataset_id")
         if isinstance(found, str) and found and found not in seen:
             seen.append(found)

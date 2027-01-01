@@ -17,6 +17,7 @@ blocks are what a body is made of.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import os
 import tempfile
@@ -59,20 +60,16 @@ def write(*, tool: str, run_id: str, body: str) -> Path:
         try:
             stream = os.fdopen(handle, "w", encoding="utf-8")
         except BaseException:
-            try:
+            with contextlib.suppress(OSError):
                 os.close(handle)
-            except OSError:
-                pass
             raise
         with stream:
             stream.write(body)
         os.chmod(name, PRIVATE_FILE)
         os.replace(name, target)
     except BaseException:
-        try:
+        with contextlib.suppress(OSError):
             Path(name).unlink(missing_ok=True)
-        except OSError:
-            pass
         raise
     return target
 

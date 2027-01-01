@@ -338,7 +338,11 @@ def dataset_id_from(ledger_rows: Sequence[tuple[Any, ...]]) -> str | None:
     """
     for row in ledger_rows:
         payload = row[1]
-        body = payload if isinstance(payload, dict) else json.loads(str(payload), parse_constant=_reject_json_constant)
+        body = (
+            payload
+            if isinstance(payload, dict)
+            else json.loads(str(payload), parse_constant=_reject_json_constant)
+        )
         candidate = body.get("dataset_id")
         if isinstance(candidate, str) and candidate:
             return candidate

@@ -21,13 +21,12 @@ Usage:
 
 from __future__ import annotations
 
-from typing import Any
-
 import argparse
 import json
 import sys
 from collections import Counter
 from pathlib import Path
+from typing import Any
 
 
 def _reject_json_constant(value: str) -> Any:
@@ -81,7 +80,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true", help="machine-readable output")
     args = parser.parse_args(argv)
 
-    payload = json.loads(args.input.read_text(encoding="utf-8"), parse_constant=_reject_json_constant)
+    payload = json.loads(
+        args.input.read_text(encoding="utf-8"), parse_constant=_reject_json_constant
+    )
     items = payload["items"]
     if len(items) < 20:
         print(

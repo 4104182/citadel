@@ -159,7 +159,11 @@ def report() -> int:
         },
     )
     choices = (payload or {}).get("choices") or []
-    answer = (choices[0]["message"].get("content") or "") if choices else json.dumps(payload, allow_nan=False)[:200]
+    answer = (
+        (choices[0]["message"].get("content") or "")
+        if choices
+        else json.dumps(payload, allow_nan=False)[:200]
+    )
     print(f"  chat through {ENDPOINT_NAME}: {status} -> {str(answer)[:80] or '(no text)'}")
     return 0 if status == 200 else 1
 

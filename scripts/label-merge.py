@@ -13,13 +13,12 @@ Usage:
 
 from __future__ import annotations
 
-from typing import Any
-
 import argparse
 import json
 import re
 import sys
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).parents[1]
 SHEET = ROOT / "docs" / "evals" / "calibration-sheet-v1.md"
@@ -124,7 +123,9 @@ def main(argv: list[str] | None = None) -> int:
 
     judged: dict[tuple[str, str], int] = {}
     if judge_path.exists():
-        payload = json.loads(judge_path.read_text(encoding="utf-8"), parse_constant=_reject_json_constant)
+        payload = json.loads(
+            judge_path.read_text(encoding="utf-8"), parse_constant=_reject_json_constant
+        )
         judged = {
             (item["id"], item["dimension"]): int(item["score"])
             for item in payload["items"]

@@ -117,7 +117,9 @@ def main(argv: list[str] | None = None) -> int:
     payload = {
         "sample": "evals/calibration/sample-v1.json",
         "alias": args.alias,
-        "rubric_version": json.loads(RUBRICS.read_text(encoding="utf-8"), parse_constant=_reject_json_constant)["rubric_version"],
+        "rubric_version": json.loads(
+            RUBRICS.read_text(encoding="utf-8"), parse_constant=_reject_json_constant
+        )["rubric_version"],
         "recorded": date.today().isoformat(),
         "items": items,
     }

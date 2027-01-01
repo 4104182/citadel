@@ -32,7 +32,8 @@ class CitadelStrictJsonAllowNanTests(unittest.TestCase):
                 ):
                     kws = {k.arg: k.value for k in node.keywords if k.arg is not None}
                     if "allow_nan" not in kws or not (
-                        isinstance(kws["allow_nan"], ast.Constant) and kws["allow_nan"].value is False
+                        isinstance(kws["allow_nan"], ast.Constant)
+                        and kws["allow_nan"].value is False
                     ):
                         rel = path.relative_to(REPO_ROOT)
                         violations.append(f"{rel}:{node.lineno}: json.{node.func.attr}")
