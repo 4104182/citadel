@@ -265,7 +265,15 @@ def _read_nofollow(path: Path) -> bytes:
     the gap between that check and the open on platforms with `O_NOFOLLOW`.
     """
     fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
-    with os.fdopen(fd, "rb") as handle:
+    try:
+        handle = os.fdopen(fd, "rb")
+    except BaseException:
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+        raise
+    with handle:
         return handle.read()
 
 

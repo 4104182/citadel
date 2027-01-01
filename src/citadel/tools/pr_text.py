@@ -56,12 +56,23 @@ def write(*, tool: str, run_id: str, body: str) -> Path:
     target.parent.mkdir(parents=True, exist_ok=True, mode=PRIVATE_DIR)
     handle, name = tempfile.mkstemp(dir=target.parent, suffix=".part")
     try:
-        with os.fdopen(handle, "w", encoding="utf-8") as stream:
+        try:
+            stream = os.fdopen(handle, "w", encoding="utf-8")
+        except BaseException:
+            try:
+                os.close(handle)
+            except OSError:
+                pass
+            raise
+        with stream:
             stream.write(body)
         os.chmod(name, PRIVATE_FILE)
         os.replace(name, target)
     except BaseException:
-        Path(name).unlink(missing_ok=True)
+        try:
+            Path(name).unlink(missing_ok=True)
+        except OSError:
+            pass
         raise
     return target
 
