@@ -82,18 +82,7 @@ class SpecialistWorkflow:
                     detail=self._approval.reason,
                 )
             # Only a signed approval may reach a writer.
-            call = ToolCall(
-                run_id=call.run_id,
-                tenant_id=call.tenant_id,
-                user_id=call.user_id,
-                agent_id=call.agent_id,
-                tool=call.tool,
-                arguments=call.arguments,
-                content_flags=call.content_flags,
-                approval_ref=self._approval.approval_ref,
-                run_token=call.run_token,
-                approval_ttl_seconds=call.approval_ttl_seconds,
-            )
+            call = replace(call, approval_ref=self._approval.approval_ref)
 
         # Retries exhausted: report a structured failure rather than letting the
         # child workflow die without a result the run can record.
