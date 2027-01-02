@@ -28,6 +28,7 @@ jobs:
   changes:
     name: Detect changed paths
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     outputs:
       python: ${{ steps.diff.outputs.python }}
       deps: ${{ steps.diff.outputs.deps }}
@@ -70,6 +71,7 @@ jobs:
       security-events: write   # upload-sarif writes here, and nowhere else
     name: SAST · Bandit
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -109,6 +111,7 @@ jobs:
     needs: [changes, bandit]
     if: always() && (needs.changes.outputs.python == 'true' || needs.changes.outputs.deps == 'true')
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -153,6 +156,7 @@ jobs:
     needs: [changes, semgrep]
     if: always()
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     permissions:
       contents: read
       security-events: write
@@ -180,6 +184,7 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.deps == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -234,6 +239,7 @@ jobs:
   gitleaks:
     name: Secrets · Gitleaks
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -260,6 +266,7 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.workflows == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: read
       # Remove security-events: write if you no longer upload SARIF from this job
@@ -284,6 +291,7 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.deps == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: read            # to read the repo
       # contents: write         # uncomment only if you want SBOMs attached to GitHub Releases
@@ -306,6 +314,7 @@ jobs:
     # databases say today, not what this pull request touched. #84.
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     permissions:
       contents: read
       security-events: write   # to upload SARIF to the Security tab
@@ -356,6 +365,7 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.deps == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: read
       security-events: write   # upload-sarif writes here, and nowhere else
@@ -397,6 +407,7 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.deps == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     permissions:
       contents: read
       security-events: write   # upload-sarif writes here, and nowhere else
@@ -531,6 +542,7 @@ jobs:
     needs: [changes, bandit, semgrep, codeql, pip-audit, osv, gitleaks, zizmor, sbom, grype-weekly, trivy-dockerfile, trivy-image]
     if: always()
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - name: Fail if any job failed
         # A skipped job now means "not applicable to this change", so only a

@@ -12,6 +12,7 @@ jobs:
     # Pinned like ci.yml and security.yml: a runner image change is a change
     # nobody reviewed.
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       # Renovate resolves and downloads from PyPI, npm, Docker Hub, GHCR, MCR
       # and Quay, unattended, four times a day. This list is what a dispatched

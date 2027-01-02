@@ -20,6 +20,7 @@ jobs:
   release:
     name: Publish images and release assets
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     permissions:
       contents: write   # create the GitHub Release and attach assets
       packages: write   # push to ghcr.io
