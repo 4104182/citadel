@@ -185,7 +185,15 @@ def _ranked(
             text=texts[index],
         )
         for index, score in ranked
-        if math.isfinite(score) and score >= MIN_SCORE
+        if (
+            not isinstance(index, bool)
+            and isinstance(index, int)
+            and 0 <= index < len(candidates)
+            and not isinstance(score, bool)
+            and isinstance(score, (int, float))
+            and math.isfinite(score)
+            and score >= MIN_SCORE
+        )
     )
 
 
