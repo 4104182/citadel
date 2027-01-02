@@ -38,6 +38,7 @@ CODE_MAX_SOURCE_CHARS: Final = 20_000
 CODE_MAX_STREAM_BYTES: Final = DEFAULT_OUTPUT_LIMIT
 TIMEOUT_EXIT_CODE: Final = 124
 _CODE_MAX_RESULT_BYTES: Final = 4 * CODE_MAX_STREAM_BYTES
+MAX_STDIN_BYTES: Final = 256 * 1024
 
 # Files in the image are read-only and the child gets no environment, but the
 # limits still matter: an infinite loop or a 1 GB print must end at the bound,
@@ -156,7 +157,11 @@ class _Capped(io.StringIO):
             self.truncated = True
         return super().write(text)
 
-payload = _json.loads(sys.stdin.read())
+_max_stdin = __MAX_STDIN__
+_raw_stdin = sys.stdin.buffer.read(_max_stdin + 1)
+if len(_raw_stdin) > _max_stdin:
+    raise ValueError("stdin payload exceeds %d bytes" % _max_stdin)
+payload = _json.loads(_raw_stdin.decode("utf-8"))
 sys.stdin = io.StringIO("")
 _limit = _number(payload.get("limit", 65536))
 out = _Capped(_limit)
@@ -182,7 +187,7 @@ result = _json.dumps({
 })
 sys.stdout.write("\x1eCITADEL-CODE-RESULT " + result + "\n")
 sys.stdout.flush()
-""".replace("__ROOTS__", repr(_SAFE_ROOTS)).replace("__LIMITS__", repr(_LIMITS))
+""".replace("__ROOTS__", repr(_SAFE_ROOTS)).replace("__LIMITS__", repr(_LIMITS)).replace("__MAX_STDIN__", repr(MAX_STDIN_BYTES))
 
 
 def _reject_json_constant(value: str) -> Any:
