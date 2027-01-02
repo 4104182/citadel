@@ -14,6 +14,7 @@ library for it is a supply-chain surface with no offsetting benefit here.
 from __future__ import annotations
 
 import json
+import math
 import time
 import urllib.error
 from collections.abc import Callable, Mapping, Sequence
@@ -61,7 +62,9 @@ def parse_usage(raw: object) -> Usage:
     cost = raw.get("cost")
     cost_usd: float | None = None
     if isinstance(cost, (int, float)) and not isinstance(cost, bool):
-        cost_usd = float(cost)
+        candidate = float(cost)
+        if math.isfinite(candidate) and candidate >= 0.0:
+            cost_usd = candidate
     return Usage(
         prompt_tokens=prompt,
         completion_tokens=completion,
@@ -137,6 +140,8 @@ def _arguments(raw: object) -> dict[str, Any]:
 def _int(value: object) -> int:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return 0
+    if not math.isfinite(value) or value < 0:
+        return 0
     return int(value)
 
 
@@ -201,11 +206,15 @@ class OmniRouteClient:
         if tools:
             payload["tools"] = [dict(tool) for tool in tools]
 
+        if any(ord(ch) < 32 or ord(ch) == 127 for ch in self.api_key):
+            raise ValueError("api_key contains control characters")
         headers = {
             "Content-Type": "application/json",
             "Authorization": f"Bearer {self.api_key}",
         }
         if run_id:
+            if any(ord(ch) < 32 or ord(ch) == 127 for ch in run_id):
+                raise ValueError("run_id contains control characters")
             # Lets the gateway's own usage log be joined back to a Citadel run.
             headers["X-Correlation-Id"] = run_id
 
