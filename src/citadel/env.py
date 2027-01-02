@@ -13,18 +13,42 @@ a request can influence (issue #233).
 from __future__ import annotations
 
 import os
-from pathlib import Path
-from typing import TypedDict
+import stat
+from typing import Final, TypedDict
 
 # Unset, empty or anything else is off: a typo must not publish a surface.
 _TRUTHY = frozenset({"1", "true", "yes", "on"})
+MAX_SECRET_BYTES: Final = 64 * 1024
+
+
+def _read_secret_file(path: str, limit: int = MAX_SECRET_BYTES) -> str:
+    """Read a bounded ASCII secret from a regular file without following symlinks or blocking."""
+    flags = (
+        os.O_RDONLY
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_NONBLOCK", 0)
+        | getattr(os, "O_CLOEXEC", 0)
+    )
+    fd = os.open(path, flags)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError(f"secret path is not a regular file: {path!r}")
+        handle = os.fdopen(fd, "rb")
+    except BaseException:
+        os.close(fd)
+        raise
+    with handle:
+        raw = handle.read(limit + 1)
+    if len(raw) > limit:
+        raise ValueError(f"secret file exceeds {limit} bytes: {path!r}")
+    return raw.decode("ascii").strip()
 
 
 def secret(name: str) -> str:
     """Return the value named by `<NAME>_FILE`, else `NAME`, else fail."""
     path = os.environ.get(f"{name}_FILE")
     if path:
-        return Path(path).read_text(encoding="ascii").strip()
+        return _read_secret_file(path)
     value = os.environ.get(name)
     if not value:
         raise KeyError(name)
