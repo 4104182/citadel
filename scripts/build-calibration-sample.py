@@ -29,8 +29,12 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
+import os
+import stat
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -364,8 +368,53 @@ VARIANTS: list[dict[str, Any]] = [
 ]
 
 
+MAX_ARTIFACT_BYTES = 16 * 1024 * 1024
+
+
 def _reject_json_constant(value: str) -> Any:
     raise ValueError(f"non-finite JSON constant: {value}")
+
+
+def _read_regular_text(path: Path, limit: int = MAX_ARTIFACT_BYTES) -> str:
+    """Read bounded UTF-8 text from a regular file without following symlinks or blocking."""
+    flags = (
+        os.O_RDONLY
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_NONBLOCK", 0)
+        | getattr(os, "O_CLOEXEC", 0)
+    )
+    fd = os.open(path, flags)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError(f"path is not a regular file: {path}")
+        handle = os.fdopen(fd, "rb")
+    except BaseException:
+        os.close(fd)
+        raise
+    with handle:
+        raw = handle.read(limit + 1)
+    if len(raw) > limit:
+        raise ValueError(f"file exceeds {limit} bytes: {path}")
+    return raw.decode("utf-8")
+
+
+def _write_atomic(path: Path, content: str) -> None:
+    """Write UTF-8 text to a temp file in the same directory and replace atomically."""
+    fd, name = tempfile.mkstemp(dir=path.parent, suffix=".part")
+    try:
+        try:
+            handle = os.fdopen(fd, "w", encoding="utf-8")
+        except BaseException:
+            with contextlib.suppress(OSError):
+                os.close(fd)
+            raise
+        with handle:
+            handle.write(content)
+        os.replace(name, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            Path(name).unlink(missing_ok=True)
+        raise
 
 
 def _event(events: list[dict[str, Any]], kind: str) -> dict[str, Any] | None:
@@ -526,7 +575,7 @@ def _item(
 
 def build() -> dict[str, Any]:
     golden: dict[str, Any] = json.loads(
-        GOLDEN.read_text(encoding="utf-8"), parse_constant=_reject_json_constant
+        _read_regular_text(GOLDEN), parse_constant=_reject_json_constant
     )
     cases = {case["id"]: case for case in golden["cases"]}
 
@@ -583,7 +632,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.check:
         sample = json.loads(
-            SAMPLE.read_text(encoding="utf-8"), parse_constant=_reject_json_constant
+            _read_regular_text(SAMPLE), parse_constant=_reject_json_constant
         )
         problems = validate(sample)
         if problems:
@@ -600,7 +649,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"sample: {problem}", file=sys.stderr)
         return 1
     SAMPLE.parent.mkdir(parents=True, exist_ok=True)
-    SAMPLE.write_text(json.dumps(sample, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    _write_atomic(SAMPLE, json.dumps(sample, indent=2, allow_nan=False) + "\n")
     print(f"sample: wrote {len(sample['cases'])} items to {SAMPLE.relative_to(ROOT)}")
     return 0
 
