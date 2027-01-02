@@ -11,13 +11,25 @@
 # its own, the same way `citadel_app` does, and owns only its own database.
 set -euo pipefail
 
+require_non_empty() {
+    local name="$1" value="$2"
+    if [ -z "${value//[[:space:]]/}" ]; then
+        echo "$name must not be empty" >&2
+        exit 1
+    fi
+}
+
 export KEYCLOAK_DB_PASSWORD="$(cat "${KEYCLOAK_DB_PASSWORD_FILE:?KEYCLOAK_DB_PASSWORD_FILE must be set}")"
 export TEMPORAL_DB_PASSWORD="$(cat "${TEMPORAL_DB_PASSWORD_FILE:?TEMPORAL_DB_PASSWORD_FILE must be set}")"
 export OPENFGA_DB_PASSWORD="$(cat "${OPENFGA_DB_PASSWORD_FILE:?OPENFGA_DB_PASSWORD_FILE must be set}")"
+require_non_empty KEYCLOAK_DB_PASSWORD "$KEYCLOAK_DB_PASSWORD"
+require_non_empty TEMPORAL_DB_PASSWORD "$TEMPORAL_DB_PASSWORD"
+require_non_empty OPENFGA_DB_PASSWORD "$OPENFGA_DB_PASSWORD"
 # The server container authenticates over the local socket; the sidecar has no
 # socket of its own and gets PGHOST/PGPASSWORD_FILE instead.
 if [ -n "${PGPASSWORD_FILE:-}" ]; then
     export PGPASSWORD="$(cat "$PGPASSWORD_FILE")"
+    require_non_empty PGPASSWORD "$PGPASSWORD"
 fi
 
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<'SQL'
