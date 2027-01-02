@@ -203,11 +203,11 @@ def _parse(raw: bytes) -> CodeResult | None:
         return None
     if not isinstance(payload, dict):
         return None
-    try:
-        exit_code = int(payload.get("exit_code", 1))
-    except (TypeError, ValueError):
+    raw_exit_code = payload.get("exit_code", 1)
+    if isinstance(raw_exit_code, bool) or not isinstance(raw_exit_code, int):
         # The marker text is writable by the child; a malformed one is no result.
         return None
+    exit_code = raw_exit_code
     return CodeResult(
         stdout=str(payload.get("stdout", "")),
         stderr=str(payload.get("stderr", "")),
