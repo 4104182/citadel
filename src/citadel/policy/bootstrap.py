@@ -184,10 +184,19 @@ def _document_uris(root: Path) -> list[str]:
 
 def tuple_keys(page: dict[str, Any]) -> set[tuple[str, str, str]]:
     """The (user, relation, object) triples in one `/read` page."""
-    return {
-        (item["key"]["user"], item["key"]["relation"], item["key"]["object"])
-        for item in page.get("tuples", [])
-    }
+    items = page.get("tuples", [])
+    if not isinstance(items, list):
+        raise PolicyError("openfga read returned non-list tuples")
+    result: set[tuple[str, str, str]] = set()
+    for item in items:
+        if not isinstance(item, dict) or not isinstance(item.get("key"), dict):
+            raise PolicyError("openfga read returned malformed tuple entry")
+        key = item["key"]
+        user, relation, obj = key.get("user"), key.get("relation"), key.get("object")
+        if not (isinstance(user, str) and isinstance(relation, str) and isinstance(obj, str)):
+            raise PolicyError("openfga read returned non-string tuple key")
+        result.add((user, relation, obj))
+    return result
 
 
 def new_tuples(
