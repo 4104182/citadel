@@ -125,7 +125,13 @@ class AuditLedger:
         expected_prev = GENESIS
         for index, row in enumerate(rows, start=1):
             seq, event_type, actor_type, actor_id, payload, prev_hash, stored = row
-            if int(seq) != index:
+            try:
+                if isinstance(seq, bool):
+                    return False, len(rows)
+                seq_num = int(seq)
+            except (TypeError, ValueError):
+                return False, len(rows)
+            if seq_num != index:
                 return False, len(rows)
             try:
                 parsed = (
@@ -133,13 +139,15 @@ class AuditLedger:
                     if isinstance(payload, dict)
                     else json.loads(payload, parse_constant=_reject_json_constant)
                 )
-            except ValueError:
+            except (TypeError, ValueError):
+                return False, len(rows)
+            if not isinstance(parsed, dict):
                 return False, len(rows)
             body = canonical(parsed)
             recomputed = event_hash(
                 prev_hash=str(prev_hash),
                 tenant_id=tenant_id,
-                seq=int(seq),
+                seq=seq_num,
                 event_type=str(event_type),
                 actor_type=str(actor_type),
                 actor_id=str(actor_id),
