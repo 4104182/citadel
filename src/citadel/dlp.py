@@ -238,6 +238,8 @@ def inspect(
     opener: Opener | None = None,
 ) -> Verdict:
     """Analyse one surface. Raises DlpUnavailable instead of guessing."""
+    if not isinstance(text, str):
+        raise TypeError("DLP input text must be a str")
     if surface not in {"input", "output", "record"}:
         raise ValueError(f"unknown DLP surface {surface!r}")
     if not text:
@@ -357,6 +359,8 @@ def _spans(payload: Any, text_length: int) -> list[tuple[int, int, str, float]]:
             raise DlpUnavailable("detector span has a non-integer offset")
         if not isinstance(score, (int, float)) or isinstance(score, bool):
             raise DlpUnavailable("detector span has a non-numeric score")
+        if not math.isfinite(score):
+            raise DlpUnavailable("detector span has a non-finite score")
         if not isinstance(entity, str) or not entity:
             raise DlpUnavailable("detector span names no entity type")
         if not 0 <= start < end <= text_length:
