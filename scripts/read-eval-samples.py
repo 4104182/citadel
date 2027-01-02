@@ -49,6 +49,7 @@ LEVELS = {
 }
 
 REDACTION = re.compile(r"&lt;([A-Z][A-Z0-9_ ]{1,24})&gt;")
+MAX_RESPONSE_BYTES = 16 * 1024 * 1024
 
 
 def _reject_json_constant(value: str) -> Any:
@@ -88,7 +89,12 @@ def _body(event: dict[str, Any]) -> str:
         pretty = json.dumps(event["output"], indent=2, ensure_ascii=False, allow_nan=False)[:1200]
         parts.append(f"<pre>{_escape(pretty)}</pre>")
     if isinstance(event.get("findings"), list) and event["findings"]:
-        kinds = sorted({str(item.get("category", item)) for item in event["findings"]})
+        kinds = sorted(
+            {
+                str(item.get("category", item) if isinstance(item, dict) else item)
+                for item in event["findings"]
+            }
+        )
         parts.append(f'<p class="note">findings: {_escape(", ".join(kinds))}</p>')
     if kind == "tool.call" and event.get("output_redacted"):
         parts.append('<p class="note">the tool answer was withheld by the detector</p>')
@@ -99,8 +105,11 @@ def render_html(rows: list[dict[str, Any]], *, graded: dict[str, list[str]] | No
     """One page a human can read: the trajectory in order, redactions marked."""
     cards = []
     for row in rows:
-        inputs = row.get("inputs", {})
-        events = row.get("outputs", {}).get("trajectory", [])
+        raw_inputs = row.get("inputs")
+        inputs = raw_inputs if isinstance(raw_inputs, dict) else {}
+        raw_outputs = row.get("outputs")
+        raw_events = raw_outputs.get("trajectory") if isinstance(raw_outputs, dict) else None
+        events = raw_events if isinstance(raw_events, list) else []
         run_id = str(inputs.get("run_id", "?"))
         failed = (graded or {}).get(run_id, [])
         badge = (
@@ -178,11 +187,15 @@ def dataset_ids(dsn: str, tenant_id: str) -> list[str]:
         rows = conn.execute(LEDGER_SQL, (tenant_id,)).fetchall()
     seen: list[str] = []
     for (payload,) in rows:
-        body = (
-            payload
-            if isinstance(payload, dict)
-            else json.loads(str(payload), parse_constant=_reject_json_constant)
-        )
+        if isinstance(payload, dict):
+            body: Any = payload
+        else:
+            try:
+                body = json.loads(str(payload), parse_constant=_reject_json_constant)
+            except (ValueError, TypeError):
+                continue
+        if not isinstance(body, dict):
+            continue
         found = body.get("dataset_id")
         if isinstance(found, str) and found and found not in seen:
             seen.append(found)
@@ -212,7 +225,13 @@ def fetch(request: urllib.request.Request) -> dict[str, Any]:
     """
     # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
     with urllib.request.urlopen(request, timeout=15) as response:
-        return dict(json.loads(response.read(), parse_constant=_reject_json_constant))
+        raw = response.read(MAX_RESPONSE_BYTES + 1)
+    if len(raw) > MAX_RESPONSE_BYTES:
+        raise ValueError(f"MLflow response exceeded {MAX_RESPONSE_BYTES} bytes")
+    decoded = json.loads(raw, parse_constant=_reject_json_constant)
+    if not isinstance(decoded, dict):
+        raise ValueError("unexpected MLflow response payload")
+    return decoded
 
 
 def find_by_name(tracking_uri: str, name: str) -> str | None:
