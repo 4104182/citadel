@@ -361,15 +361,17 @@ async def signal_decision(app: FastAPI, workflow_id: str, decision: ApprovalDeci
 
 
 def _verifier_from_env() -> KeycloakVerifier:
-    try:
-        issuer = os.environ["KEYCLOAK_ISSUER"]
-    except KeyError as exc:
+    issuer = os.environ.get("KEYCLOAK_ISSUER", "").strip()
+    if not issuer:
         # Unconfigured identity is a denial, never an anonymous pass-through.
-        raise IdentityError("identity provider is not configured") from exc
-    audience = os.environ.get("KEYCLOAK_AUDIENCE", "citadel-agent")
+        raise IdentityError("identity provider is not configured")
+    audience = os.environ.get("KEYCLOAK_AUDIENCE", "").strip() or "citadel-agent"
     # Issuer and JWKS URL differ: the issuer is the public hostname users see,
     # while the API reaches Keycloak over the internal network.
-    jwks_url = os.environ.get("KEYCLOAK_JWKS_URL", f"{issuer}/protocol/openid-connect/certs")
+    jwks_url = (
+        os.environ.get("KEYCLOAK_JWKS_URL", "").strip()
+        or f"{issuer}/protocol/openid-connect/certs"
+    )
     keys = jwt.PyJWKClient(jwks_url, cache_keys=True)
     return KeycloakVerifier(issuer=issuer, audience=audience, keys=keys)
 
