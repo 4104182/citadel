@@ -24,7 +24,10 @@ def secret(name: str) -> str:
     """Return the value named by `<NAME>_FILE`, else `NAME`, else fail."""
     path = os.environ.get(f"{name}_FILE")
     if path:
-        return Path(path).read_text(encoding="ascii").strip()
+        value = Path(path).read_text(encoding="ascii").strip()
+        if not value:
+            raise KeyError(name)
+        return value
     value = os.environ.get(name)
     if not value:
         raise KeyError(name)
