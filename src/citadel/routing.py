@@ -27,7 +27,7 @@ from typing import Any, Final
 from citadel.skills import pack_names
 
 TABLE_FILE: Final = "routing.json"
-RULE_ID: Final = re.compile(r"^[a-z][a-z0-9.-]{0,31}$")
+RULE_ID: Final = re.compile(r"^[a-z][a-z0-9.-]{0,31}\Z")
 KINDS: Final = ("action", "topic")
 # The pack that answers when nothing matched. Tool-less by design (#343).
 FALLBACK_AGENT: Final = "docs"
