@@ -87,7 +87,22 @@ def load_pins() -> dict[str, str]:
         .read_text(encoding="utf-8"),
         parse_constant=_reject_json_constant,
     )
-    return {str(name): str(digest) for name, digest in raw.get("pins", {}).items()}
+    if not isinstance(raw, Mapping):
+        raise ValueError("description pins file must be a JSON object")
+    pins_raw = raw.get("pins", {})
+    if not isinstance(pins_raw, Mapping):
+        raise ValueError("description pins 'pins' field must be a JSON object")
+    pins: dict[str, str] = {}
+    for name, digest in pins_raw.items():
+        if (
+            not isinstance(name, str)
+            or not name.strip()
+            or not isinstance(digest, str)
+            or not digest.strip()
+        ):
+            raise ValueError("description pins entries must map non-empty strings to digests")
+        pins[name] = digest
+    return pins
 
 
 def _name(entry: Mapping[str, Any]) -> str:
@@ -108,7 +123,7 @@ def _denial(entry: Mapping[str, Any], catalog: dict[str, ToolSpec], pins: dict[s
     if not isinstance(entry.get("description"), str):
         return "the description is not a string"
     pinned = pins.get(name)
-    if pinned is None:
+    if not isinstance(pinned, str) or not pinned.strip():
         return "no reviewed digest for this description"
     if pinned != description_digest(entry):
         return "the description is not the reviewed one"
@@ -134,8 +149,14 @@ def evaluate(
     tools = catalog if catalog is not None else load_catalog()
     reviewed = pins if pins is not None else load_pins()
     if isinstance(entry, Mapping):
-        name, digest = _name(entry), description_digest(entry)
-        reason = _denial(entry, tools, reviewed)
+        name = _name(entry)
+        try:
+            digest = description_digest(entry)
+        except (TypeError, ValueError):
+            digest = description_digest({})
+            reason = "the entry is not valid JSON metadata"
+        else:
+            reason = _denial(entry, tools, reviewed)
     else:
         name, digest, reason = "", description_digest({}), "the entry is not an object"
     return Registration(name=name, digest=digest, accepted=not reason, reason=reason or REVIEWED)
