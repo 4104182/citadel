@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import stat
 import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -33,6 +34,7 @@ import psycopg
 LEDGER: Final = "schema_migrations"
 # Any constant works: the point is that two migrators queue instead of racing.
 LOCK_KEY: Final = 404
+MAX_PASSWORD_BYTES: Final = 64 * 1024
 
 
 class MigrationError(RuntimeError):
@@ -156,6 +158,29 @@ def apply_pending(conn: psycopg.Connection[Any], pending: Sequence[Migration]) -
     return [migration.version for migration in pending if _apply(conn, migration)]
 
 
+def _read_password_file(path: str, limit: int = MAX_PASSWORD_BYTES) -> str:
+    """Read a bounded UTF-8 password from a regular file without following symlinks or blocking."""
+    flags = (
+        os.O_RDONLY
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_NONBLOCK", 0)
+        | getattr(os, "O_CLOEXEC", 0)
+    )
+    fd = os.open(path, flags)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise MigrationError(f"PGPASSWORD_FILE is not a regular file: {path!r}")
+        handle = os.fdopen(fd, "rb")
+    except BaseException:
+        os.close(fd)
+        raise
+    with handle:
+        raw = handle.read(limit + 1)
+    if len(raw) > limit:
+        raise MigrationError(f"PGPASSWORD_FILE exceeds {limit} bytes: {path!r}")
+    return raw.decode("utf-8").strip()
+
+
 def _connect() -> psycopg.Connection[Any]:
     missing = [name for name in ("PGUSER", "PGDATABASE") if not os.environ.get(name)]
     if missing:
@@ -170,7 +195,7 @@ def _connect() -> psycopg.Connection[Any]:
         port=int(os.environ.get("PGPORT", "5432")),
         user=os.environ["PGUSER"],
         dbname=os.environ["PGDATABASE"],
-        password=Path(password_file).read_text(encoding="utf-8").strip(),
+        password=_read_password_file(password_file),
     )
 
 
