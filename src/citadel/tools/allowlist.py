@@ -109,7 +109,7 @@ def _check_operator_path(tokens: Sequence[str], index: int) -> int:
     """
     flag = tokens[index]
     flag_value = tokens[index + 1] if index + 1 < len(tokens) else ""
-    if not _OPERATOR_PATH.match(flag_value) or ".." in flag_value:
+    if not _OPERATOR_PATH.fullmatch(flag_value) or ".." in flag_value:
         raise CommandDenied(f"the value of {flag} must be the operator's own file")
     return 2
 
@@ -117,19 +117,19 @@ def _check_operator_path(tokens: Sequence[str], index: int) -> int:
 def _is_star_filter(tokens: Sequence[str], index: int) -> bool:
     """Whether this token is the bounded comparator of a `--stars` value."""
     return (
-        index > 0 and tokens[index - 1] == "--stars" and bool(_NUMERIC_FILTER.match(tokens[index]))
+        index > 0 and tokens[index - 1] == "--stars" and bool(_NUMERIC_FILTER.fullmatch(tokens[index]))
     )
 
 
 def _is_repo_segment(value: str) -> bool:
-    return bool(_SEGMENT.match(value)) and ".." not in value
+    return bool(_SEGMENT.fullmatch(value)) and ".." not in value
 
 
 def _is_range(basehead: str) -> bool:
     base, separator, head = basehead.partition("...")
     if not separator or ".." in base or ".." in head:
         return False
-    return bool(_REF.match(base) and _REF.match(head))
+    return bool(_REF.fullmatch(base) and _REF.fullmatch(head))
 
 
 def _is_compare_range(tokens: Sequence[str], index: int) -> bool:
