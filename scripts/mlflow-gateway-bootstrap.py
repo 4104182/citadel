@@ -37,6 +37,7 @@ BASE = "http://127.0.0.1:5000"
 SECRET_NAME = "omniroute"
 DEFINITION_NAME = "omniroute-fast"
 ENDPOINT_NAME = "omniroute"
+MAX_RESPONSE_BYTES = 16 * 1024 * 1024
 
 
 def _reject_json_constant(value: str) -> Any:
@@ -50,7 +51,10 @@ def open_request(request: urllib.request.Request) -> bytes:
     # literal in this file. Nothing here accepts a host, a scheme or a file path.
     # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
     with urllib.request.urlopen(request, timeout=60) as response:
-        return response.read()
+        raw = response.read(MAX_RESPONSE_BYTES + 1)
+    if len(raw) > MAX_RESPONSE_BYTES:
+        raise ValueError(f"gateway response exceeded {MAX_RESPONSE_BYTES} bytes")
+    return raw
 
 
 def post(path: str, body: dict[str, Any] | None = None, *, method: str = "POST") -> tuple[int, Any]:
@@ -62,7 +66,10 @@ def post(path: str, body: dict[str, Any] | None = None, *, method: str = "POST")
     try:
         return 200, json.loads(open_request(request) or b"{}", parse_constant=_reject_json_constant)
     except urllib.error.HTTPError as exc:
-        raw = exc.read().decode(errors="replace")
+        try:
+            raw = exc.read(MAX_RESPONSE_BYTES).decode("utf-8", errors="replace")
+        finally:
+            exc.close()
         try:
             return exc.code, json.loads(raw, parse_constant=_reject_json_constant)
         except ValueError:
@@ -71,12 +78,22 @@ def post(path: str, body: dict[str, Any] | None = None, *, method: str = "POST")
 
 def named(payload: dict[str, Any], key: str) -> dict[str, str]:
     """`{name: id}` for a list endpoint, so existence checks need no extra parsing."""
-    return {
-        str(item.get("name") or item.get("secret_name")): str(
+    if not isinstance(payload, dict):
+        return {}
+    entries = payload.get(key)
+    if not isinstance(entries, list):
+        return {}
+    found: dict[str, str] = {}
+    for item in entries:
+        if not isinstance(item, dict):
+            continue
+        name = item.get("name") or item.get("secret_name")
+        identifier = (
             item.get("secret_id") or item.get("model_definition_id") or item.get("endpoint_id")
         )
-        for item in payload.get(key) or []
-    }
+        if isinstance(name, str) and name and isinstance(identifier, str) and identifier:
+            found[name] = identifier
+    return found
 
 
 def ensure_secret(api_key: str, api_base: str) -> str:
