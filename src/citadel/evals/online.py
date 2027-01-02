@@ -305,6 +305,7 @@ def _call(
         with (opener or urllib.request.urlopen)(request, timeout=10) as response:
             return dict(json.loads(response.read(), parse_constant=_reject_json_constant))
     except urllib.error.HTTPError as exc:
+        exc.close()
         raise DatasetError(_refused(method, path, f"HTTP {exc.code}")) from exc
     except (OSError, ValueError) as exc:
         raise DatasetError(_refused(method, path, str(exc))) from exc

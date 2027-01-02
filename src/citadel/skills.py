@@ -20,6 +20,7 @@ import errno
 import hashlib
 import json
 import os
+import stat
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -269,8 +270,13 @@ def _read_nofollow(path: Path) -> bytes:
     The component walk in `_pinned_path` closes the manifest holes; this closes
     the gap between that check and the open on platforms with `O_NOFOLLOW`.
     """
-    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    fd = os.open(
+        path,
+        os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0),
+    )
     try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise SkillPackError(f"{path} is not a regular file")
         handle = os.fdopen(fd, "rb")
     except BaseException:
         with contextlib.suppress(OSError):

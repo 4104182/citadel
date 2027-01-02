@@ -80,6 +80,7 @@ def _http_check(name: str, url: str, hint: str) -> Check:
     try:
         status = reachable(url)
     except urllib.error.HTTPError as exc:
+        exc.close()
         return Check(name, DOWN, f"{url} -> HTTP {exc.code}", hint)
     except (urllib.error.URLError, OSError) as exc:
         return Check(name, DOWN, f"{url} -> {type(exc).__name__}", hint)
