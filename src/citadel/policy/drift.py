@@ -92,7 +92,11 @@ def tuple_drift(desired: Iterable[ClientTuple], existing: set[TupleKey]) -> Tupl
 
 
 def _types(model: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    definitions = model.get("type_definitions") or []
+    definitions = model.get("type_definitions")
+    if definitions is None:
+        return {}
+    if not isinstance(definitions, list):
+        raise PolicyError("openfga model type_definitions must be a list")
     return {str(d["type"]): d for d in definitions if isinstance(d, dict) and "type" in d}
 
 
@@ -140,6 +144,8 @@ def _canonical(value: Any) -> str:
 
 def model_problems(committed: dict[str, Any], loaded: dict[str, Any]) -> tuple[str, ...]:
     """The differences that decide what the store enforces, named by type."""
+    if not isinstance(committed, dict) or not isinstance(loaded, dict):
+        raise PolicyError("authorization models must be JSON objects")
     problems: list[str] = []
     if committed.get("schema_version") != loaded.get("schema_version"):
         problems.append(
@@ -165,8 +171,10 @@ def model_problems(committed: dict[str, Any], loaded: dict[str, Any]) -> tuple[s
 
 def latest_model(api_url: str, store_id: str) -> dict[str, Any]:
     """The model the store enforces: the newest one it holds."""
+    if not isinstance(store_id, str) or not store_id.strip():
+        raise PolicyError("openfga store_id must be a non-empty string")
     encoded_store_id = urllib.parse.quote(store_id, safe="")
-    url = f"{api_url}/stores/{encoded_store_id}/authorization-models?page_size=1"
+    url = f"{api_url.rstrip('/')}/stores/{encoded_store_id}/authorization-models?page_size=1"
     request = urllib.request.Request(url, headers=auth_headers())
     with open_url(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
         raw = response.read(MAX_OPENFGA_RESPONSE_BYTES + 1)
