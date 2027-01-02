@@ -24,6 +24,7 @@ would allow the full rate. A shared store is the change to make then.
 
 from __future__ import annotations
 
+import math
 import os
 import threading
 import time
@@ -88,6 +89,8 @@ class RunBudget:
         key = (tenant_id, user_id)
         with self._lock:
             now = self._clock()
+            if not math.isfinite(now):
+                raise ValueError("clock must return a finite timestamp")
             bucket = self._buckets.get(key)
             if bucket is None:
                 bucket = _Bucket(tokens=self._capacity, updated=now)
