@@ -102,9 +102,17 @@ def user_id(username: str, token: str) -> str:
     base = os.environ.get("KEYCLOAK_ADMIN_URL", "http://keycloak:8080")
     realm = os.environ.get("KEYCLOAK_REALM", "citadel")
     users = _admin_get(base, f"/admin/realms/{realm}/users?username={username}&exact=true", token)
+    if not isinstance(users, list):
+        raise PolicyError(f"keycloak user lookup for {username!r} did not return a list")
     if not users:
         raise PolicyError(f"user {username!r} does not exist; run scripts/bootstrap-identity.py")
-    return str(users[0]["id"])
+    first = users[0]
+    if not isinstance(first, dict):
+        raise PolicyError(f"keycloak user entry for {username!r} is not an object")
+    uid = first.get("id")
+    if not isinstance(uid, str) or not uid:
+        raise PolicyError(f"keycloak user entry for {username!r} has no id")
+    return uid
 
 
 def sub_ids() -> dict[str, str]:
