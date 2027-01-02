@@ -77,6 +77,8 @@ def _resolve(host: str, port: int) -> tuple[str, ...]:
 
 
 def _parts(raw: str) -> SplitResult:
+    if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in raw):
+        raise UrlRefused("the URL contains control characters")
     try:
         parts = urlsplit(raw)
     except ValueError as exc:
@@ -122,6 +124,8 @@ def _addresses(host: str, port: int, resolver: Resolver) -> tuple[str, ...]:
     if "." not in host:
         raise UrlRefused(f"{host!r} is a single-label name, not a public host")
     addresses = resolver(host, port)
+    if not addresses:
+        raise UrlRefused(f"{host!r} resolves to no address")
     if any(not _allowed_address(address) for address in addresses):
         raise UrlRefused(f"{host!r} resolves to a non-public address")
     return addresses
