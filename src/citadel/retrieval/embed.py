@@ -9,6 +9,7 @@ can find.
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Sequence
 from typing import Any, Protocol
 from urllib.error import URLError
@@ -79,7 +80,16 @@ def _item(item: Any) -> tuple[int, list[float]]:  # noqa: ANN401 - JSON
     vector = item.get("embedding")
     if not isinstance(vector, list) or not vector:
         raise RetrievalUnavailable("embedding endpoint returned an empty vector")
-    return item["index"], [float(value) for value in vector]
+    values: list[float] = []
+    for value in vector:
+        if (
+            not isinstance(value, (int, float))
+            or isinstance(value, bool)
+            or not math.isfinite(value)
+        ):
+            raise RetrievalUnavailable("embedding endpoint returned a non-finite value")
+        values.append(float(value))
+    return index, values
 
 
 def _vectors(body: Any, *, expected: int) -> list[list[float]]:  # noqa: ANN401 - JSON
