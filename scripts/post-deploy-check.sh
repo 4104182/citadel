@@ -20,8 +20,9 @@ if ! command -v sops >/dev/null 2>&1; then
   echo "post-deploy: FAILED - sops is not installed, so the check cannot be proven." >&2
   exit 1
 fi
-if [ ! -f "${CITADEL_SECRETS_DIR:-secrets}/citadel.env" ]; then
-  echo "post-deploy: FAILED - no ${CITADEL_SECRETS_DIR:-secrets}/citadel.env." >&2
+secrets_file="${CITADEL_SECRETS_DIR:-secrets}/citadel.env"
+if [ ! -f "$secrets_file" ] || [ ! -s "$secrets_file" ]; then
+  echo "post-deploy: FAILED - missing or empty $secrets_file." >&2
   echo "  A worktree needs its own secrets/ or CITADEL_SECRETS_DIR pointed at the" >&2
   echo "  checkout that has them." >&2
   exit 1
