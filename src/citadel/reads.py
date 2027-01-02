@@ -30,8 +30,9 @@ PAGE_LIMIT: Final = 100
 
 def order_by(columns: dict[str, str], sort: str, direction: str, default: str) -> str:
     """Only a whitelisted column reaches SQL; an unknown sort falls back."""
-    column = columns.get(sort, columns[default])
-    return f"{column} {'DESC' if direction == 'desc' else 'ASC'}"
+    column = columns.get(sort, columns[default]) if isinstance(sort, str) else columns[default]
+    normalized_dir = direction.strip().lower() if isinstance(direction, str) else ""
+    return f"{column} {'DESC' if normalized_dir == 'desc' else 'ASC'}"
 
 
 class RunQuery(BaseModel):
