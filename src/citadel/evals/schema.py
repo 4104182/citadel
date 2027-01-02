@@ -8,6 +8,8 @@ ignores what it does not understand would pass a trajectory it never graded.
 from __future__ import annotations
 
 import json
+import os
+import stat
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final, cast
@@ -402,9 +404,35 @@ def check_events(raw: object, *, tenant: str) -> list[str]:
     return problems
 
 
+MAX_DATASET_BYTES: Final = 16 * 1024 * 1024
+
+
+def _read_regular_json_text(path: Path, limit: int = MAX_DATASET_BYTES) -> str:
+    """Read bounded UTF-8 JSON from a regular file without following symlinks or blocking."""
+    flags = (
+        os.O_RDONLY
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_NONBLOCK", 0)
+        | getattr(os, "O_CLOEXEC", 0)
+    )
+    fd = os.open(path, flags)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError(f"path is not a regular file: {path}")
+        handle = os.fdopen(fd, "rb")
+    except BaseException:
+        os.close(fd)
+        raise
+    with handle:
+        raw = handle.read(limit + 1)
+    if len(raw) > limit:
+        raise ValueError(f"file exceeds {limit} bytes: {path}")
+    return raw.decode("utf-8")
+
+
 def load_cases(path: Path) -> list[Case]:
     try:
-        raw = json.loads(path.read_text(), parse_constant=_reject_json_constant)
+        raw = json.loads(_read_regular_json_text(path), parse_constant=_reject_json_constant)
     except (OSError, ValueError) as exc:
         raise DatasetError(f"{path}: {exc}") from exc
     records = raw.get("cases") if isinstance(raw, dict) else None

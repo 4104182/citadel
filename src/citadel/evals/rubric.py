@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from citadel.evals.graders import Grade
-from citadel.evals.schema import Case
+from citadel.evals.schema import Case, _read_regular_json_text
 from citadel.tools.bounds import DEFAULT_EVENT_LIMIT, bound
 
 
@@ -244,7 +244,7 @@ def render_evidence(case: Case, *, limit: int = DEFAULT_EVENT_LIMIT) -> str:
 
 def load_rubrics(path: Path) -> dict[str, Rubric]:
     """Load and validate the rubric file. A malformed level set is a dataset error."""
-    raw = json.loads(path.read_text(encoding="utf-8"), parse_constant=_reject_json_constant)
+    raw = json.loads(_read_regular_json_text(path), parse_constant=_reject_json_constant)
     rubrics: dict[str, Rubric] = {}
     for entry in raw["rubrics"]:
         levels = {int(level): str(text) for level, text in entry["levels"].items()}
