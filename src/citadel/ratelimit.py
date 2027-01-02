@@ -35,6 +35,7 @@ from typing import Final
 DEFAULT_RUNS_PER_MINUTE: Final = 30
 DEFAULT_APPROVALS_PER_MINUTE: Final = 30
 SECONDS_PER_MINUTE: Final = 60.0
+DEFAULT_MAX_BUCKETS: Final = 10_000
 
 
 def _per_minute(variable: str, default: int) -> int:
@@ -71,14 +72,32 @@ class _Bucket:
 class RunBudget:
     """A token bucket per principal. One token is one request."""
 
-    def __init__(self, per_minute: int, *, clock: Callable[[], float] = time.monotonic) -> None:
+    def __init__(
+        self,
+        per_minute: int,
+        *,
+        clock: Callable[[], float] = time.monotonic,
+        max_buckets: int = DEFAULT_MAX_BUCKETS,
+    ) -> None:
         if isinstance(per_minute, bool) or not isinstance(per_minute, int) or per_minute < 1:
             raise ValueError("a run budget needs at least one run per minute")
+        if isinstance(max_buckets, bool) or not isinstance(max_buckets, int) or max_buckets < 1:
+            raise ValueError("a run budget needs a positive max_buckets")
         self._rate = per_minute / SECONDS_PER_MINUTE
         self._capacity = float(per_minute)
         self._clock = clock
+        self._max_buckets = max_buckets
         self._buckets: dict[tuple[str, str], _Bucket] = {}
         self._lock = threading.Lock()
+
+    def _evict_idle(self, now: float) -> None:
+        stale = [
+            key
+            for key, bucket in self._buckets.items()
+            if bucket.tokens + max(now - bucket.updated, 0.0) * self._rate >= self._capacity
+        ]
+        for key in stale:
+            del self._buckets[key]
 
     def take(self, tenant_id: str, user_id: str) -> float | None:
         """Charge one run.
@@ -93,6 +112,10 @@ class RunBudget:
                 raise ValueError("clock must return a finite timestamp")
             bucket = self._buckets.get(key)
             if bucket is None:
+                if len(self._buckets) >= self._max_buckets:
+                    self._evict_idle(now)
+                if len(self._buckets) >= self._max_buckets:
+                    return 1.0 / self._rate
                 bucket = _Bucket(tokens=self._capacity, updated=now)
                 self._buckets[key] = bucket
             else:
