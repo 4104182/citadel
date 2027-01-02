@@ -14,6 +14,7 @@ failing refuses the query instead of silently returning the fused order.
 from __future__ import annotations
 
 import hashlib
+import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -184,7 +185,7 @@ def _ranked(
             text=texts[index],
         )
         for index, score in ranked
-        if score >= MIN_SCORE
+        if math.isfinite(score) and score >= MIN_SCORE
     )
 
 
