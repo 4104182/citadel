@@ -101,7 +101,13 @@ def admin_token() -> str:
 def user_id(username: str, token: str) -> str:
     base = os.environ.get("KEYCLOAK_ADMIN_URL", "http://keycloak:8080")
     realm = os.environ.get("KEYCLOAK_REALM", "citadel")
-    users = _admin_get(base, f"/admin/realms/{realm}/users?username={username}&exact=true", token)
+    encoded_realm = urllib.parse.quote(realm, safe="")
+    encoded_username = urllib.parse.quote(username, safe="")
+    users = _admin_get(
+        base,
+        f"/admin/realms/{encoded_realm}/users?username={encoded_username}&exact=true",
+        token,
+    )
     if not isinstance(users, list):
         raise PolicyError(f"keycloak user lookup for {username!r} did not return a list")
     if not users:
