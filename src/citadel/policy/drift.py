@@ -50,11 +50,11 @@ USAGE: Final = "usage: python -m citadel.policy.drift"
 REQUEST_TIMEOUT_SECONDS: Final = 20
 
 
-@dataclass(frozen=True)
 def _reject_json_constant(value: str) -> Any:
     raise ValueError(f"non-finite JSON constant: {value}")
 
 
+@dataclass(frozen=True)
 class TupleDrift:
     """What the store lacks, and what it holds beyond the versioned set."""
 
@@ -161,12 +161,24 @@ def model_problems(committed: dict[str, Any], loaded: dict[str, Any]) -> tuple[s
     return tuple(problems)
 
 
+MAX_RESPONSE_BYTES: Final = 16 * 1024 * 1024
+
+
+def _read_bounded(stream: Any, limit: int = MAX_RESPONSE_BYTES) -> bytes:
+    data = stream.read(limit + 1)
+    if len(data) > limit:
+        raise PolicyError(f"openfga response exceeded {limit} bytes")
+    return data
+
+
 def latest_model(api_url: str, store_id: str) -> dict[str, Any]:
     """The model the store enforces: the newest one it holds."""
     url = f"{api_url}/stores/{store_id}/authorization-models?page_size=1"
     request = urllib.request.Request(url, headers=auth_headers())
     with open_url(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
-        page: dict[str, Any] = json.loads(response.read(), parse_constant=_reject_json_constant)
+        page: Any = json.loads(_read_bounded(response), parse_constant=_reject_json_constant)
+    if not isinstance(page, dict):
+        raise PolicyError("openfga answered something other than an object")
     models = page.get("authorization_models") or []
     if not models:
         raise PolicyError("the store holds no authorization model; run `make policy-bootstrap`")

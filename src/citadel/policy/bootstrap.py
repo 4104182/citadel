@@ -46,6 +46,17 @@ def _reject_json_constant(value: str) -> Any:
     raise ValueError(f"non-finite JSON constant: {value}")
 
 
+MAX_RESPONSE_BYTES: Final = 16 * 1024 * 1024
+MAX_TUPLE_PAGES: Final = 1000
+
+
+def _read_bounded(stream: Any, limit: int = MAX_RESPONSE_BYTES) -> bytes:
+    data = stream.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError(f"response exceeded {limit} bytes")
+    return data
+
+
 def _post_form(url: str, fields: dict[str, str]) -> dict[str, Any]:
     req = urllib.request.Request(
         url,
@@ -53,14 +64,14 @@ def _post_form(url: str, fields: dict[str, str]) -> dict[str, Any]:
         headers={"Content-Type": "application/x-www-form-urlencoded"},
     )
     with open_url(req, timeout=20) as r:
-        payload: dict[str, Any] = json.loads(r.read(), parse_constant=_reject_json_constant)
+        payload: dict[str, Any] = json.loads(_read_bounded(r), parse_constant=_reject_json_constant)
     return payload
 
 
 def _admin_get(base: str, path: str, token: str) -> Any:
     req = urllib.request.Request(f"{base}{path}", headers={"Authorization": f"Bearer {token}"})
     with open_url(req, timeout=20) as r:
-        return json.loads(r.read(), parse_constant=_reject_json_constant)
+        return json.loads(_read_bounded(r), parse_constant=_reject_json_constant)
 
 
 def admin_token() -> str:
@@ -192,8 +203,9 @@ def new_tuples(
 def existing_tuples(api_url: str, store_id: str) -> set[tuple[str, str, str]]:
     """Every tuple in the store, following the continuation token."""
     found: set[tuple[str, str, str]] = set()
+    seen_tokens: set[str] = set()
     token = ""
-    while True:
+    for _ in range(MAX_TUPLE_PAGES):
         body: dict[str, Any] = {"page_size": 100}
         if token:
             body["continuation_token"] = token
@@ -204,11 +216,15 @@ def existing_tuples(api_url: str, store_id: str) -> set[tuple[str, str, str]]:
             method="POST",
         )
         with open_url(req, timeout=20) as r:
-            page: dict[str, Any] = json.loads(r.read(), parse_constant=_reject_json_constant)
+            page: dict[str, Any] = json.loads(_read_bounded(r), parse_constant=_reject_json_constant)
         found |= tuple_keys(page)
         token = page.get("continuation_token") or ""
         if not token:
             return found
+        if token in seen_tokens:
+            raise PolicyError("openfga returned a repeating continuation_token")
+        seen_tokens.add(token)
+    raise PolicyError(f"openfga tuple pagination exceeded {MAX_TUPLE_PAGES} pages")
 
 
 def main() -> int:
