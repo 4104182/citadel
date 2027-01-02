@@ -58,15 +58,26 @@ class Budget:
     max_cost_usd: float | None = 0.01
 
     def exceeded(self, usage: Usage, steps: int) -> str | None:
+        if isinstance(steps, bool) or not isinstance(steps, int) or steps < 0:
+            return f"steps={steps!r} is invalid"
         if steps > self.max_steps:
             return f"steps={steps} > max_steps={self.max_steps}"
         if usage.total > self.max_tokens:
             return f"tokens={usage.total} > max_tokens={self.max_tokens}"
-        if self.max_cost_usd is not None and not math.isfinite(self.max_cost_usd):
-            return f"max_cost_usd={self.max_cost_usd} is not finite"
+        if self.max_cost_usd is not None:
+            if isinstance(self.max_cost_usd, bool) or not isinstance(
+                self.max_cost_usd, (int, float)
+            ):
+                return f"max_cost_usd={self.max_cost_usd!r} is invalid"
+            if not math.isfinite(self.max_cost_usd):
+                return f"max_cost_usd={self.max_cost_usd} is not finite"
         if self.max_cost_usd is not None and usage.cost_usd is not None:
+            if isinstance(usage.cost_usd, bool) or not isinstance(usage.cost_usd, (int, float)):
+                return f"cost={usage.cost_usd!r} is invalid"
             if not math.isfinite(usage.cost_usd):
                 return f"cost={usage.cost_usd} is not finite"
+            if usage.cost_usd < 0:
+                return f"cost={usage.cost_usd!r} is invalid"
             if usage.cost_usd > self.max_cost_usd:
                 return f"cost={usage.cost_usd:.6f} > max_cost_usd={self.max_cost_usd}"
         return None
