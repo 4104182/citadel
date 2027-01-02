@@ -68,9 +68,14 @@ import sys
 import urllib.request
 
 url = f"http://127.0.0.1:{sys.argv[1]}/api/2.0/mlflow/experiments/search?max_results=5"
+MAX_RESPONSE_BYTES = 1024 * 1024
 try:
     with urllib.request.urlopen(url, timeout=5) as response:
-        experiments = json.load(response).get("experiments", [])
+        raw = response.read(MAX_RESPONSE_BYTES + 1)
+    if len(raw) > MAX_RESPONSE_BYTES:
+        sys.exit(1)
+    payload = json.loads(raw)
+    experiments = payload.get("experiments", []) if isinstance(payload, dict) else []
 except (OSError, ValueError):
     sys.exit(1)
 print("experiments:", [experiment["name"] for experiment in experiments])
