@@ -54,8 +54,12 @@ class KeycloakVerifier:
         if not isinstance(names, list):
             names = []
 
+        subject = claims["sub"]
+        if not isinstance(subject, str) or not subject.strip():
+            raise IdentityError("token carries no valid sub claim")
+
         return Principal(
-            user_id=str(claims["sub"]),
+            user_id=subject,
             tenant_id=tenant,
             roles=frozenset(str(r) for r in names),
         )
