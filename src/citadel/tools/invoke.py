@@ -133,9 +133,11 @@ def _render_text(name: str, param: Any, value: str) -> list[str]:
     # and ".." on the built argv. Without a flag it is a bounded positional
     # argument. A body is not text: it travels as a file (`body_file`), because a
     # body is where the ellipses, version ranges and fenced blocks live.
-    if not value.strip() or any(ch < " " or ch == "\x7f" for ch in value):
+    if not value.strip() or any(ch < " " or "\x7f" <= ch <= "\x9f" for ch in value):
         raise CommandDenied(f"argument {name!r} must be one printable line")
     if param.flag is None:
+        if value.startswith("-"):
+            raise CommandDenied(f"argument {name!r} must not start with '-'")
         return [value]
     return [param.flag, value]
 
