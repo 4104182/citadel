@@ -61,8 +61,19 @@ def store(
     text: str,
 ) -> StoredOutput:
     """Keep `text` under its own digest. Idempotent: the same digest is one row."""
-    digest = digest_of(text)
-    size = len(text.encode("utf-8"))
+    for name, value in (
+        ("tenant_id", tenant_id),
+        ("run_id", run_id),
+        ("tool", tool),
+        ("stream", stream),
+    ):
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"{name} must be a non-empty string")
+    if not isinstance(text, str):
+        raise ValueError("text must be a string")
+    encoded = text.encode("utf-8")
+    digest = hashlib.sha256(encoded).hexdigest()
+    size = len(encoded)
     if size > MAX_STORED_BYTES:
         # Refusing is honest: the record still carries the digest, so a reader knows
         # bytes existed and this store chose not to hold them.
@@ -72,21 +83,31 @@ def store(
         "INSERT INTO tool_outputs (tenant_id, digest, run_id, tool, stream, body, bytes)"
         " VALUES (%s, %s, %s, %s, %s, %s, %s)"
         " ON CONFLICT (tenant_id, digest) DO NOTHING",
-        (tenant_id, digest, run_id, tool, stream, gzip.compress(text.encode("utf-8")), size),
+        (tenant_id, digest, run_id, tool, stream, gzip.compress(encoded), size),
     )
     return StoredOutput(digest=digest, bytes=size, stored=True)
 
 
 def fetch(conn: Any, *, digest: str) -> str | None:  # noqa: ANN401 - as above
     """Read a stored stream back. RLS restricts this to the caller's tenant."""
+    if not isinstance(digest, str) or not digest.strip():
+        raise ValueError("digest must be a non-empty string")
     row = conn.execute("SELECT body FROM tool_outputs WHERE digest = %s", (digest,)).fetchone()
     if row is None:
         return None
-    with gzip.GzipFile(fileobj=io.BytesIO(bytes(row[0]))) as stream:
-        raw = stream.read(MAX_STORED_BYTES + 1)
+    if row[0] is None:
+        raise ValueError("stored tool output is corrupt")
+    try:
+        with gzip.GzipFile(fileobj=io.BytesIO(bytes(row[0]))) as stream:
+            raw = stream.read(MAX_STORED_BYTES + 1)
+    except (EOFError, OSError, TypeError) as exc:
+        raise ValueError("stored tool output is corrupt") from exc
     if len(raw) > MAX_STORED_BYTES:
         raise ValueError(f"stored tool output exceeds {MAX_STORED_BYTES} bytes")
-    return raw.decode("utf-8")
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise ValueError("stored tool output is corrupt") from exc
 
 
 def purge(conn: Any, *, days: int | None = None) -> int:  # noqa: ANN401 - as above
