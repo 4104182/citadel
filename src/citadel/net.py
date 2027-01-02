@@ -26,7 +26,10 @@ class UnsafeUrl(ValueError):
 
 def open_url(request: Request, *, timeout: float, opener: Any = None) -> Any:
     """Open an http(s) URL. Any other scheme raises before a connection."""
-    parsed = urllib.parse.urlsplit(request.full_url)
+    url = request.full_url
+    if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in url):
+        raise UnsafeUrl("refusing URL containing control characters")
+    parsed = urllib.parse.urlsplit(url)
     scheme = parsed.scheme.lower()
     if scheme not in SAFE_SCHEMES:
         raise UnsafeUrl(f"refusing {scheme or 'schemeless'!r} URL: only http and https are allowed")
