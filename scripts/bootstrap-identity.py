@@ -45,7 +45,9 @@ def call(url: str, data: bytes | None, headers: dict[str, str], method: str = "G
                 else {"_status": r.status}
             )
     except urllib.error.HTTPError as e:
-        return {"_http": e.code, "_body": e.read().decode()[:300]}
+        with e:
+            body_bytes = e.read(300)
+        return {"_http": e.code, "_body": body_bytes.decode(errors="replace")}
 
 
 def admin_token() -> str:
