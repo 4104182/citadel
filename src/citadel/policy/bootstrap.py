@@ -90,7 +90,12 @@ def admin_token() -> str:
         },
     )
     del realm
-    return str(out["access_token"])
+    if not isinstance(out, dict):
+        raise PolicyError("keycloak token response is not an object")
+    access_token = out.get("access_token")
+    if not isinstance(access_token, str) or not access_token:
+        raise PolicyError("keycloak token response has no access_token")
+    return access_token
 
 
 def user_id(username: str, token: str) -> str:
