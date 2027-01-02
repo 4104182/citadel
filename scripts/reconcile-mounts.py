@@ -49,12 +49,15 @@ def _labels(container: dict[str, Any]) -> dict[str, str]:
 
 def _keeps_another_checkouts_secrets(container: dict[str, Any], created_in: str) -> bool:
     """True when a running container still reads a file secret from `created_in`."""
-    secrets = Path(created_in) / "secrets"
+    secrets = (Path(created_in) / "secrets").resolve(strict=False)
     for mount in container.get("Mounts") or []:
         if mount.get("Type") != "bind":
             continue
-        source = Path(str(mount.get("Source", "")))
-        if source.parent == secrets:
+        raw_source = str(mount.get("Source", "")).strip()
+        if not raw_source:
+            continue
+        source = Path(raw_source).resolve(strict=False)
+        if source == secrets or secrets in source.parents:
             return True
     return False
 
