@@ -9,6 +9,7 @@ exactly once by the operator's `approval_tokens` table.
 from __future__ import annotations
 
 import json
+import math
 import time
 import uuid
 from collections.abc import Mapping
@@ -59,7 +60,10 @@ def validate_approval(
     ttl = record.get("ttl")
     if isinstance(ttl, bool) or not isinstance(ttl, int) or ttl <= 0:
         raise IdentityError("approval has no usable lifetime")
-    if (time.time() if now is None else now) > created_at + ttl:
+    current = time.time() if now is None else now
+    if not math.isfinite(created_at) or not math.isfinite(current):
+        raise IdentityError("approval has no usable timestamp")
+    if current > created_at + ttl:
         raise IdentityError("approval expired")
 
     return ApprovalClaims(
