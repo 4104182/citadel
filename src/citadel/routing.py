@@ -92,7 +92,7 @@ def _rule(raw: Mapping[str, Any], *, installed_packs: frozenset[str]) -> Rule:
 
 
 def _rule_id(value: Any) -> str:
-    if not isinstance(value, str) or not RULE_ID.match(value):
+    if not isinstance(value, str) or not RULE_ID.fullmatch(value):
         raise RoutingError(f"routing rule id {value!r} is not a lower-case slug")
     return value
 
