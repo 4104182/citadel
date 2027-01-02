@@ -26,11 +26,11 @@ DEFAULT_BASELINE = Path("evals/baseline.json")
 OFFLINE = "offline"
 
 
-@dataclass(frozen=True)
 def _reject_json_constant(value: str) -> Any:
     raise ValueError(f"non-finite JSON constant: {value}")
 
 
+@dataclass(frozen=True)
 class Key:
     """Everything that can move the numbers. A change to any part is a new row."""
 
