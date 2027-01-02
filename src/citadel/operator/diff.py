@@ -55,7 +55,13 @@ def _ref(label: str, value: Any) -> str:
         raise DiffUnavailable(
             f"the approval's {label} is not a branch name the operator can compare"
         )
-    if not _REF.fullmatch(value) or value.endswith(("/", ".")):
+    if (
+        not _REF.fullmatch(value)
+        or value.startswith("/")
+        or "//" in value
+        or "/." in value
+        or value.endswith(("/", ".", ".lock"))
+    ):
         raise DiffUnavailable(
             f"the approval's {label} is not a branch name the operator can compare"
         )
@@ -99,7 +105,7 @@ def _compare(arguments: Mapping[str, Any]) -> tuple[Any, subprocess.CompletedPro
         completed = executor.run(argv)
     except CommandDenied as exc:
         raise DiffUnavailable(str(exc)) from exc
-    except FileNotFoundError as exc:
+    except OSError as exc:
         raise DiffUnavailable("gh is not available in the operator") from exc
     except subprocess.TimeoutExpired as exc:
         raise DiffUnavailable("GitHub did not answer in time") from exc
