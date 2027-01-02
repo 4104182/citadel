@@ -10,6 +10,7 @@ used the other is the leak ADR-030 removes.
 from __future__ import annotations
 
 import hashlib
+import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -50,5 +51,7 @@ class Entitlements:
     @property
     def filter_set_hash(self) -> str:
         """Order-insensitive: the set, not the list, decides the partition."""
-        material = "\n".join(sorted(self.tags)).encode()
+        material = json.dumps(
+            sorted(set(self.tags)), separators=(",", ":"), allow_nan=False
+        ).encode("utf-8")
         return "sha256:" + hashlib.sha256(material).hexdigest()
