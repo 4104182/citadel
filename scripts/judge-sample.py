@@ -23,9 +23,12 @@ Presidio and OmniRoute publish no host port, so a host run cannot reach them;
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
+import stat
 import sys
+import tempfile
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -37,8 +40,53 @@ SAMPLE = ROOT / "evals" / "calibration" / "sample-v1.json"
 RUBRICS = ROOT / "evals" / "golden" / "rubrics.json"
 
 
+MAX_RUBRIC_BYTES = 16 * 1024 * 1024
+
+
 def _reject_json_constant(value: str) -> Any:
     raise ValueError(f"non-finite JSON constant: {value}")
+
+
+def _read_regular_text(path: Path, limit: int = MAX_RUBRIC_BYTES) -> str:
+    """Read bounded UTF-8 text from a regular file without following symlinks or blocking."""
+    flags = (
+        os.O_RDONLY
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_NONBLOCK", 0)
+        | getattr(os, "O_CLOEXEC", 0)
+    )
+    fd = os.open(path, flags)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError(f"path is not a regular file: {path}")
+        handle = os.fdopen(fd, "rb")
+    except BaseException:
+        os.close(fd)
+        raise
+    with handle:
+        raw = handle.read(limit + 1)
+    if len(raw) > limit:
+        raise ValueError(f"file exceeds {limit} bytes: {path}")
+    return raw.decode("utf-8")
+
+
+def _write_atomic(path: Path, content: str) -> None:
+    """Write UTF-8 text to a temp file in the same directory and replace atomically."""
+    fd, name = tempfile.mkstemp(dir=path.parent, suffix=".part")
+    try:
+        try:
+            handle = os.fdopen(fd, "w", encoding="utf-8")
+        except BaseException:
+            with contextlib.suppress(OSError):
+                os.close(fd)
+            raise
+        with handle:
+            handle.write(content)
+        os.replace(name, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            Path(name).unlink(missing_ok=True)
+        raise
 
 
 def scores_path(version: int) -> Path:
@@ -118,12 +166,12 @@ def main(argv: list[str] | None = None) -> int:
         "sample": "evals/calibration/sample-v1.json",
         "alias": args.alias,
         "rubric_version": json.loads(
-            RUBRICS.read_text(encoding="utf-8"), parse_constant=_reject_json_constant
+            _read_regular_text(RUBRICS), parse_constant=_reject_json_constant
         )["rubric_version"],
         "recorded": date.today().isoformat(),
         "items": items,
     }
-    out.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    _write_atomic(out, json.dumps(payload, indent=2, allow_nan=False) + "\n")
     scored = sum(1 for item in items if "score" in item)
     print(f"judge: {scored}/{len(items)} dimension scores from {args.alias} -> {out}")
     if problems:
