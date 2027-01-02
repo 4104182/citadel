@@ -234,12 +234,13 @@ def existing_tuples(api_url: str, store_id: str) -> set[tuple[str, str, str]]:
     found: set[tuple[str, str, str]] = set()
     seen_tokens: set[str] = set()
     token = ""
+    encoded_store_id = urllib.parse.quote(store_id, safe="")
     while True:
         body: dict[str, Any] = {"page_size": 100}
         if token:
             body["continuation_token"] = token
         req = urllib.request.Request(
-            f"{api_url}/stores/{store_id}/read",
+            f"{api_url}/stores/{encoded_store_id}/read",
             data=json.dumps(body, allow_nan=False).encode(),
             headers={"Content-Type": "application/json", **auth_headers()},
             method="POST",
