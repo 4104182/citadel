@@ -19,6 +19,7 @@ jobs:
   analysis:
     name: Scorecard analysis
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       security-events: write  # Required to upload SARIF to the Security tab
       id-token: write         # Required if publish_results is true

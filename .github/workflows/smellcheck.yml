@@ -14,6 +14,7 @@ permissions:
 jobs:
   smell-check:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       # Both the workflow file and the source it scans come from the pull request.
       # Only the wheel hosts are allowed out; GitHub's checkout endpoints are

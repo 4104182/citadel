@@ -21,6 +21,7 @@ jobs:
       (contains(github.event.comment.body, '/oc') ||
        contains(github.event.comment.body, '/opencode'))
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     # The minimum this job needs: `contents: read` for the checkout, and
     # `pull-requests: write` for the reply on the comment thread. Nothing here
     # opens an issue, so `issues: write` is gone.

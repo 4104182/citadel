@@ -36,6 +36,7 @@ jobs:
   changes:
     name: Detect changed paths
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     outputs:
       python: ${{ steps.diff.outputs.python }}
       dockerfile: ${{ steps.diff.outputs.dockerfile }}
@@ -88,6 +89,7 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.dockerfile == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       # No harden-runner: `docker run` pulls the pinned hadolint image from Docker
       # Hub, the same reason the Trivy jobs in security.yml have none. The job runs
@@ -104,6 +106,7 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.python == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       # GitHub for the checkout and for uv's own release/Python downloads,
       # PyPI for the wheels. Nothing else has a reason to be reachable.
@@ -137,6 +140,7 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       # Same allowlist as lint: GitHub for the checkout, PyPI for uv's wheels
       # and the project dependencies the three scripts import.
@@ -169,6 +173,7 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.python == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - name: Harden the runner (checkout, PyPI, cache)
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
@@ -199,6 +204,7 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.python == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     # No id-token: this job runs the pull request's code, and a token it can
     # mint is a token that code can read. The upload that needs one is the
     # `coverage` job below, which executes nothing from the pull request.
@@ -278,6 +284,7 @@ jobs:
     needs: [changes, test]
     if: needs.test.result == 'success'
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     permissions:
       contents: read
       id-token: write
@@ -330,6 +337,7 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.python == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       # Also needs the artifact service: the baseline table is uploaded below.
       - name: Harden the runner (checkout, PyPI, cache, artifact upload)
@@ -381,6 +389,7 @@ jobs:
     needs: [changes, dockerfile, lint, typecheck, test, coverage, eval]
     if: always()
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - name: Every shard passed
         if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
