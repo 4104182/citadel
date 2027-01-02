@@ -41,6 +41,13 @@ def main(
     *,
     connect: Callable[[str], Any] = _connect,
 ) -> int:
+    if len(argv) > 2:
+        print(
+            f"usage: tool-outputs-purge.py [DAYS] (unexpected extra arguments: {argv[2:]!r})",
+            file=sys.stderr,
+        )
+        return 2
+
     days: int | None = None
     if len(argv) > 1:
         try:
@@ -49,7 +56,9 @@ def main(
             print(f"usage: tool-outputs-purge.py [DAYS] (got {argv[1]!r})", file=sys.stderr)
             return 2
 
-    dsn = os.environ.get("CITADEL_OUTPUT_PURGE_DSN") or os.environ.get("CITADEL_DB_DSN")
+    dsn = (os.environ.get("CITADEL_OUTPUT_PURGE_DSN") or "").strip() or (
+        os.environ.get("CITADEL_DB_DSN") or ""
+    ).strip()
     if not dsn:
         print(
             "CITADEL_OUTPUT_PURGE_DSN (or CITADEL_DB_DSN) is not set",
