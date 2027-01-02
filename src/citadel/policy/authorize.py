@@ -230,8 +230,8 @@ def _four_eyes_denial(
 ) -> Decision | None:
     """Neither side of the agent pair may be the proposer or owner."""
     if (
-        request.approving_agent == request.origin_agent
-        or request.approving_user == request.origin_user
+        request.approving_agent.strip() == request.origin_agent.strip()
+        or request.approving_user.strip() == request.origin_user.strip()
     ):
         return _deny(
             "approval.self_approval_denied",
