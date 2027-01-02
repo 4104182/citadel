@@ -24,6 +24,7 @@ from citadel import dlp
 from citadel.model.types import Reply, RequestedTool, Usage
 
 DEFAULT_TIMEOUT_SECONDS = 60
+MAX_RESPONSE_BYTES = 16 * 1024 * 1024
 Opener = Callable[..., Any]
 
 
@@ -110,6 +111,14 @@ def parse_reply(payload: Mapping[str, Any], *, latency_ms: int) -> Reply:
 
 def _reject_json_constant(value: str) -> Any:
     raise ValueError(f"non-finite JSON constant: {value}")
+
+
+def _read_bounded(stream: Any, limit: int = MAX_RESPONSE_BYTES) -> bytes:
+    """Read at most `limit` bytes from a response stream."""
+    raw = stream.read(limit + 1)
+    if len(raw) > limit:
+        raise ValueError(f"gateway response exceeded {limit} bytes")
+    return raw
 
 
 def _arguments(raw: object) -> dict[str, Any]:
@@ -209,9 +218,17 @@ class OmniRouteClient:
         started = time.monotonic()
         try:
             with self._opener(request, timeout=self.timeout) as response:
-                raw = response.read()
+                raw = _read_bounded(response)
+        except urllib.error.HTTPError as exc:
+            try:
+                exc.close()
+            except OSError:
+                pass
+            raise ModelUnavailable(f"gateway unreachable: {exc}") from exc
         except (urllib.error.URLError, OSError) as exc:
             raise ModelUnavailable(f"gateway unreachable: {exc}") from exc
+        except ValueError as exc:
+            raise ModelUnavailable(str(exc)) from exc
         latency_ms = int((time.monotonic() - started) * 1000)
 
         try:
