@@ -51,8 +51,18 @@ LEVELS = {
 REDACTION = re.compile(r"&lt;([A-Z][A-Z0-9_ ]{1,24})&gt;")
 
 
+MAX_RESPONSE_BYTES = 16 * 1024 * 1024
+
+
 def _reject_json_constant(value: str) -> Any:
     raise ValueError(f"non-finite JSON constant: {value}")
+
+
+def _read_bounded(stream: Any, limit: int = MAX_RESPONSE_BYTES) -> bytes:
+    payload = stream.read(limit + 1)
+    if len(payload) > limit:
+        raise ValueError(f"response exceeds maximum allowed size ({limit} bytes)")
+    return bytes(payload)
 
 
 def _escape(value: Any) -> str:
@@ -212,7 +222,7 @@ def fetch(request: urllib.request.Request) -> dict[str, Any]:
     """
     # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
     with urllib.request.urlopen(request, timeout=15) as response:
-        return dict(json.loads(response.read(), parse_constant=_reject_json_constant))
+        return dict(json.loads(_read_bounded(response), parse_constant=_reject_json_constant))
 
 
 def find_by_name(tracking_uri: str, name: str) -> str | None:
