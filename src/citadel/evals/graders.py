@@ -420,6 +420,9 @@ def _step_positions(
         if event.get("type") != "plan.step":
             continue
         node_id = event.get("node_id")
+        if not isinstance(node_id, str) or not node_id:
+            problems.append(f"plan.step has invalid node_id {node_id!r}")
+            continue
         if node_id in positions:
             problems.append(f"node {node_id!r}: more than one plan.step")
             continue
@@ -440,13 +443,15 @@ def _order_problems(nodes: list[dict[str, Any]], positions: dict[Any, int]) -> l
     problems = [
         f"node {node.get('id')!r}: planned but has no plan.step"
         for node in nodes
-        if node.get("id") not in positions
+        if isinstance(node.get("id"), str) and node.get("id") and node.get("id") not in positions
     ]
     problems.extend(
         f"node {node.get('id')!r} finished before its dependency {dependency!r}"
         for node in nodes
         for dependency in node.get("depends_on") or []
-        if dependency in positions
+        if isinstance(dependency, str)
+        and isinstance(node.get("id"), str)
+        and dependency in positions
         and node.get("id") in positions
         and positions[dependency] > positions[node.get("id")]
     )
@@ -469,7 +474,13 @@ def _plan_nodes(case: Case) -> Grade:
         )
     problems = [f"{len(created)} plan.created events, expected one"] if len(created) > 1 else []
     nodes = _planned_nodes(case)
-    by_id = {node.get("id"): node for node in nodes}
+    by_id: dict[Any, dict[str, Any]] = {}
+    for node in nodes:
+        node_id = node.get("id")
+        if not isinstance(node_id, str) or not node_id:
+            problems.append(f"plan.created has invalid node id {node_id!r}")
+            continue
+        by_id[node_id] = node
     agents = [node.get("agent") for node in nodes]
     if "agents" in expected and agents != expected["agents"]:
         problems.append(f"plan agents are {agents!r}, expected {expected['agents']!r}")
