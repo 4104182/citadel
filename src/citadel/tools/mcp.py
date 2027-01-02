@@ -21,6 +21,7 @@ import re
 from collections.abc import Callable, Mapping
 from itertools import count
 from typing import Any, Final
+from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import Request
 
@@ -232,6 +233,8 @@ class McpSource:  # noqa: SC307 - a client's endpoint and pins are constructor s
                 raw, content_type = _read(response)
                 self._session = response.headers.get("Mcp-Session-Id") or self._session
         except OSError as exc:
+            if isinstance(exc, HTTPError):
+                exc.close()
             raise McpUnavailable(f"the server did not answer: {type(exc).__name__}") from exc
         # A notification may be acknowledged with an empty body.
         if not raw.strip():
