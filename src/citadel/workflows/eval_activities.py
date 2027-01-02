@@ -58,12 +58,17 @@ def _sample_counts(*, dsn: str, tenant_id: str, day: str) -> tuple[int, list[tup
 
 def _previous_rows(rows: list[tuple[Any, ...]]) -> list[baseline.Row]:
     """The sampled runs this tenant already has, as rows the same gate can compare."""
-    bodies = [
-        payload
-        if isinstance(payload, dict)
-        else json.loads(str(payload), parse_constant=_reject_json_constant)
-        for _, payload in rows
-    ]
+    bodies: list[Any] = []
+    for _, payload in rows:
+        if isinstance(payload, dict):
+            bodies.append(payload)
+            continue
+        if not isinstance(payload, str):
+            continue
+        try:
+            bodies.append(json.loads(payload, parse_constant=_reject_json_constant))
+        except (ValueError, TypeError):
+            continue
     return [
         baseline.row_from(body["key"], body["scores"], recorded=str(body.get("day", "unknown")))
         for body in bodies
