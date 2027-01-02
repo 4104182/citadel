@@ -29,7 +29,10 @@ def arguments_size(arguments: dict[str, Any]) -> int:
 
 
 def _bounded_arguments(arguments: dict[str, Any]) -> dict[str, Any]:
-    size = arguments_size(arguments)
+    try:
+        size = arguments_size(arguments)
+    except TypeError as exc:
+        raise ValueError("arguments must be JSON-serializable") from exc
     if size > MAX_ARGUMENTS_BYTES:
         raise ValueError(
             f"arguments are {size} bytes; the limit is {MAX_ARGUMENTS_BYTES} bytes"
