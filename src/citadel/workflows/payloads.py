@@ -217,5 +217,6 @@ def tool_turn(result: Mapping[str, Any], requested: str = "") -> dict[str, Any]:
     """
     note = _request_note(requested)
     frame = _result_frame(result.get("content_flags"))
-    detail = str(result.get("detail", ""))[: TOOL_TURN_CHARS - len(note) - len(frame)]
+    budget = max(0, TOOL_TURN_CHARS - len(note) - len(frame))
+    detail = str(result.get("detail", ""))[:budget]
     return {"role": "user", "content": f"{note}{frame}{detail}"}
