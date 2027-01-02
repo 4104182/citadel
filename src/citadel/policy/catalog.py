@@ -53,13 +53,19 @@ class ToolSpec:
     content_origin: str = "internal"
 
 
+def _parse_max_length(value: Any) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise ValueError("max_length must be an integer >= 1")
+    return value
+
+
 def _param(raw: dict[str, Any]) -> Param:
     return Param(
         name=raw["name"],
         kind=raw.get("in", "positional"),
         flag=raw.get("flag"),
         required=bool(raw.get("required", False)),
-        max_length=int(raw.get("max_length", 64)),
+        max_length=_parse_max_length(raw.get("max_length", 64)),
     )
 
 
