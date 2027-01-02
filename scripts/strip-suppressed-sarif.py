@@ -13,14 +13,62 @@ The upload should carry what the scan stands behind. Run it between the scan and
 
 from __future__ import annotations
 
+import contextlib
 import json
+import os
+import stat
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
+
+MAX_SARIF_BYTES = 32 * 1024 * 1024
 
 
 def _reject_json_constant(value: str) -> Any:
     raise ValueError(f"non-finite JSON constant: {value}")
+
+
+def _read_regular_text(path: Path, limit: int = MAX_SARIF_BYTES) -> str:
+    """Read bounded UTF-8 text from a regular file without following symlinks or blocking."""
+    flags = (
+        os.O_RDONLY
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_NONBLOCK", 0)
+        | getattr(os, "O_CLOEXEC", 0)
+    )
+    fd = os.open(path, flags)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError(f"path is not a regular file: {path}")
+        handle = os.fdopen(fd, "rb")
+    except BaseException:
+        os.close(fd)
+        raise
+    with handle:
+        raw = handle.read(limit + 1)
+    if len(raw) > limit:
+        raise ValueError(f"file exceeds {limit} bytes: {path}")
+    return raw.decode("utf-8")
+
+
+def _write_atomic(path: Path, content: str) -> None:
+    """Write UTF-8 text to a temporary file in the same directory and replace atomically."""
+    fd, name = tempfile.mkstemp(dir=path.parent, suffix=".part")
+    try:
+        try:
+            handle = os.fdopen(fd, "w", encoding="utf-8")
+        except BaseException:
+            with contextlib.suppress(OSError):
+                os.close(fd)
+            raise
+        with handle:
+            handle.write(content)
+        os.replace(name, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            Path(name).unlink(missing_ok=True)
+        raise
 
 
 def strip(document: dict[str, Any]) -> int:
@@ -39,16 +87,16 @@ def main(argv: list[str]) -> int:
         print("usage: strip-suppressed-sarif.py <sarif file>", file=sys.stderr)
         return 2
     path = Path(argv[1])
-    if not path.exists():
+    try:
+        raw = _read_regular_text(path)
+    except FileNotFoundError:
         # The scan step failed before writing anything. Say so and leave the exit code
         # alone: this script is not the reason the job is red.
         print(f"no {path} to clean; nothing was uploaded from it")
         return 0
-    document: dict[str, Any] = json.loads(
-        path.read_text(encoding="utf-8"), parse_constant=_reject_json_constant
-    )
+    document: dict[str, Any] = json.loads(raw, parse_constant=_reject_json_constant)
     dropped = strip(document)
-    path.write_text(json.dumps(document, allow_nan=False), encoding="utf-8")
+    _write_atomic(path, json.dumps(document, allow_nan=False))
     print(f"suppressed results dropped: {dropped}")
     return 0
 
