@@ -55,6 +55,7 @@ def write(*, tool: str, run_id: str, body: str) -> Path:
     """
     target = path_for(tool, run_id)
     target.parent.mkdir(parents=True, exist_ok=True, mode=PRIVATE_DIR)
+    os.chmod(target.parent, PRIVATE_DIR)
     handle, name = tempfile.mkstemp(dir=target.parent, suffix=".part")
     try:
         try:
