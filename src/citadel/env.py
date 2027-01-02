@@ -29,7 +29,7 @@ def secret(name: str) -> str:
             raise KeyError(name)
         return value
     value = os.environ.get(name)
-    if not value:
+    if not value or not value.strip():
         raise KeyError(name)
     return value
 
