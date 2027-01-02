@@ -42,8 +42,20 @@ KNOWLEDGE_DIR: Final = Path(os.environ.get("CITADEL_KNOWLEDGE_DIR", "/knowledge"
 TENANTS: dict[str, list[str]] = {"lab-a": ["alice", "carol"], "lab-b": ["bob"]}
 
 
+MAX_HTTP_RESPONSE_BYTES: Final = 16_777_216
+
+
 def _reject_json_constant(value: str) -> Any:
     raise ValueError(f"non-finite JSON constant: {value}")
+
+
+def _read_json(response: Any) -> Any:
+    raw = response.read(MAX_HTTP_RESPONSE_BYTES + 1)
+    if len(raw) > MAX_HTTP_RESPONSE_BYTES:
+        raise PolicyError(
+            f"HTTP response exceeded {MAX_HTTP_RESPONSE_BYTES} bytes"
+        )
+    return json.loads(raw, parse_constant=_reject_json_constant)
 
 
 def _post_form(url: str, fields: dict[str, str]) -> dict[str, Any]:
@@ -53,14 +65,14 @@ def _post_form(url: str, fields: dict[str, str]) -> dict[str, Any]:
         headers={"Content-Type": "application/x-www-form-urlencoded"},
     )
     with open_url(req, timeout=20) as r:
-        payload: dict[str, Any] = json.loads(r.read(), parse_constant=_reject_json_constant)
+        payload: dict[str, Any] = _read_json(r)
     return payload
 
 
 def _admin_get(base: str, path: str, token: str) -> Any:
     req = urllib.request.Request(f"{base}{path}", headers={"Authorization": f"Bearer {token}"})
     with open_url(req, timeout=20) as r:
-        return json.loads(r.read(), parse_constant=_reject_json_constant)
+        return _read_json(r)
 
 
 def admin_token() -> str:
@@ -204,7 +216,7 @@ def existing_tuples(api_url: str, store_id: str) -> set[tuple[str, str, str]]:
             method="POST",
         )
         with open_url(req, timeout=20) as r:
-            page: dict[str, Any] = json.loads(r.read(), parse_constant=_reject_json_constant)
+            page: dict[str, Any] = _read_json(r)
         found |= tuple_keys(page)
         token = page.get("continuation_token") or ""
         if not token:
