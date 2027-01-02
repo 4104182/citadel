@@ -183,6 +183,7 @@ def execute(
     # The approver authorised the service name; build_argv derives the container
     # name and validates the derived argv — never a validated argv rewritten. A
     # body travels as a file, written here and removed when the command returns.
+    argv: list[str] = []
     try:
         with _body_file(request.tool, claims.run_id, request.arguments) as body_path:
             argv, command = build_argv(request.tool, request.arguments, body_path=body_path)
@@ -192,7 +193,8 @@ def execute(
     except CommandDenied as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except FileNotFoundError as exc:
-        raise HTTPException(status_code=503, detail=f"{argv[0]} is not available") from exc
+        binary = argv[0] if argv else request.tool
+        raise HTTPException(status_code=503, detail=f"{binary} is not available") from exc
     except subprocess.TimeoutExpired as exc:
         raise HTTPException(status_code=504, detail="command timed out") from exc
 
