@@ -107,6 +107,17 @@ def _sample_payload(
     }
 
 
+def _positive_int_env(variable: str, default: int) -> int:
+    raw = os.environ.get(variable, "").strip()
+    if not raw:
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        return default
+    return value if value > 0 else default
+
+
 def _sample_meta(events: list[dict[str, Any]]) -> eval_online.Meta:
     """The run's own metadata, plus the schema version and judge this export claims."""
     start = next((event for event in events if event.get("type") == "run.start"), {})
@@ -117,7 +128,7 @@ def _sample_meta(events: list[dict[str, Any]]) -> eval_online.Meta:
     return eval_online.Meta(
         model_alias=str(start.get("model_alias") or routed.get("model", "")),
         prompt_pack_version=str(start.get("prompt_pack_version", "")),
-        dataset_version=int(os.environ.get("CITADEL_EVAL_DATASET_VERSION", "1")),
+        dataset_version=_positive_int_env("CITADEL_EVAL_DATASET_VERSION", 1),
         judge=tuple(item for item in judge if item),
     )
 
