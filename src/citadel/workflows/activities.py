@@ -50,6 +50,7 @@ FETCHER_URL = os.environ.get("CITADEL_FETCHER_URL", "http://fetcher:8040")
 # stores in event history: an uncapped 64 KB body becomes 64 KB of history
 # per call, and a few calls reach the 256 KB warning.
 EVENT_OUTPUT_LIMIT = int(os.environ.get("CITADEL_EVENT_OUTPUT_MAX_BYTES", DEFAULT_EVENT_LIMIT))
+MAX_RESPONSE_BYTES = 1024 * 1024
 
 
 def _reject_json_constant(value: str) -> Any:
@@ -84,9 +85,18 @@ def _web_payload(content: WebContent, flags: list[str]) -> dict[str, Any]:
 def _refusal_reason(exc: urllib.error.HTTPError) -> str:
     """The operator's own refusal reason, short and safe to store and display."""
     try:
-        detail = json.loads(exc.read(), parse_constant=_reject_json_constant).get("detail")
-    except (ValueError, OSError, AttributeError):
+        raw = exc.read(MAX_RESPONSE_BYTES + 1)
+    except OSError:
+        raw = b""
+    finally:
+        exc.close()
+    if len(raw) > MAX_RESPONSE_BYTES:
         detail = None
+    else:
+        try:
+            detail = json.loads(raw, parse_constant=_reject_json_constant).get("detail")
+        except (ValueError, AttributeError):
+            detail = None
     if isinstance(detail, dict):
         detail = detail.get("reason")
     if isinstance(detail, str) and detail:
@@ -813,14 +823,15 @@ class ToolActivities:
         )
         try:
             with open_url(request, timeout=60) as response:
-                payload: dict[str, Any] = json.loads(
-                    response.read(), parse_constant=_reject_json_constant
-                )
+                raw_ok = response.read(MAX_RESPONSE_BYTES + 1)
         except urllib.error.HTTPError as exc:
             # A tool service that answered is deterministic: retrying the same
             # request would get the same answer, and for a write it could repeat
             # a side effect. So this is a result, not an exception.
-            raw = exc.read().decode("utf-8", errors="replace")
+            try:
+                raw = exc.read(MAX_RESPONSE_BYTES + 1).decode("utf-8", errors="replace")
+            finally:
+                exc.close()
             reports = _dlp_reports(_json_or_none(raw))
             if reports is not None:
                 self._audit_dlp(call, reports)
@@ -846,6 +857,24 @@ class ToolActivities:
         # Transport failures deliberately propagate: Temporal's retry policy is
         # the only retry mechanism, and swallowing the error here would make it
         # decorative.
+        if len(raw_ok) > MAX_RESPONSE_BYTES:
+            return ToolResult(
+                status="failed",
+                tool=call.tool,
+                rule_id="tool.error",
+                detail="the tool service response exceeded the size limit",
+            )
+        try:
+            payload = json.loads(raw_ok, parse_constant=_reject_json_constant)
+        except ValueError:
+            payload = None
+        if not isinstance(payload, dict):
+            return ToolResult(
+                status="failed",
+                tool=call.tool,
+                rule_id="tool.error",
+                detail="the tool service returned an invalid JSON object",
+            )
         reports = _dlp_reports(payload)
         if reports is not None:
             self._audit_dlp(call, reports)
