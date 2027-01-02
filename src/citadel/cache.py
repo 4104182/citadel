@@ -132,7 +132,10 @@ def cosine(left: Sequence[float], right: Sequence[float]) -> float:
         return 0.0
     dot = sum(a * b for a, b in zip(left, right, strict=True))
     norm = math.sqrt(sum(a * a for a in left)) * math.sqrt(sum(b * b for b in right))
-    return 0.0 if norm == 0.0 else dot / norm
+    if norm == 0.0:
+        return 0.0
+    score = dot / norm
+    return score if math.isfinite(score) else 0.0
 
 
 def calibrate_threshold(positive: Sequence[float], negative: Sequence[float]) -> float:
