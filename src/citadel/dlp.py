@@ -158,8 +158,18 @@ PII_RECOGNIZERS: tuple[dict[str, Any], ...] = (
 Opener = Callable[..., Any]
 
 
+MAX_RESPONSE_BYTES = 5 * 1024 * 1024
+
+
 def _reject_json_constant(value: str) -> Any:
     raise ValueError(f"non-finite JSON constant: {value}")
+
+
+def _read_bounded(stream: Any, limit: int = MAX_RESPONSE_BYTES) -> bytes:
+    payload: bytes = stream.read(limit + 1)
+    if len(payload) > limit:
+        raise ValueError(f"response exceeds maximum allowed size ({limit} bytes)")
+    return payload
 
 
 class DlpUnavailable(RuntimeError):
@@ -308,9 +318,14 @@ def _analyze(text: str, analyzer_url: str, opener: Opener) -> Any:  # noqa: ANN4
     )
     try:
         with opener(request, timeout=ANALYZER_TIMEOUT_SECONDS) as response:
-            payload = json.loads(response.read(), parse_constant=_reject_json_constant)
+            payload = json.loads(
+                _read_bounded(response), parse_constant=_reject_json_constant
+            )
+    except urllib.error.HTTPError as exc:
+        exc.close()
+        raise DlpUnavailable(f"detector unreachable or unusable: {exc}") from exc
     except (urllib.error.URLError, OSError, ValueError) as exc:
-        # HTTPError is a URLError; a timeout is an OSError; bad JSON is a ValueError.
+        # A timeout is an OSError; bad JSON or oversized response is a ValueError.
         raise DlpUnavailable(f"detector unreachable or unusable: {exc}") from exc
     return payload
 
