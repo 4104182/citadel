@@ -45,6 +45,10 @@ class KeycloakVerifier:
         except jwt.PyJWTError as exc:
             raise IdentityError(f"token rejected: {exc}") from exc
 
+        sub = claims.get("sub")
+        if not isinstance(sub, str) or not sub.strip():
+            raise IdentityError("token carries no sub claim")
+
         tenant = claims.get("tenant")
         if not isinstance(tenant, str) or not tenant.strip():
             raise IdentityError("token carries no tenant claim")
@@ -55,7 +59,7 @@ class KeycloakVerifier:
             names = []
 
         return Principal(
-            user_id=str(claims["sub"]),
+            user_id=sub,
             tenant_id=tenant,
-            roles=frozenset(str(r) for r in names),
+            roles=frozenset(r for r in names if isinstance(r, str) and r.strip()),
         )
