@@ -8,6 +8,7 @@ is on disk is refused rather than quietly upgraded.
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 from collections.abc import Sequence
@@ -100,8 +101,14 @@ def assemble(
     tools: Sequence[dict[str, Any]] | None = None,
 ) -> Prompt:
     """Assemble one prompt. `references` is the progressive-disclosure part."""
+    if not isinstance(agent, str) or not agent.strip():
+        raise ValueError("agent must be a non-empty string")
     loaded = pack if pack is not None else load_pack(agent)
-    manifest = tuple(tools) if tools is not None else tool_manifest(agent)
+    manifest = (
+        tuple(copy.deepcopy(entry) for entry in tools)
+        if tools is not None
+        else tool_manifest(agent)
+    )
     system = "\n\n".join([GUIDE.format(agent=agent), loaded.prompt(*references)])
     return Prompt(
         system=system,
