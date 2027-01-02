@@ -458,7 +458,8 @@ class AnswerCache:
             return None
         if not vectors or not vectors[0]:
             return None
-        return tuple(float(value) for value in vectors[0])
+        first = vectors[0]
+        return _vector(first if isinstance(first, list) else list(first))
 
 
 def _serves(entry: CacheEntry, key: CacheKey) -> bool:
