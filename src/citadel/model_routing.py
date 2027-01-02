@@ -236,7 +236,7 @@ def _rule(raw: Any, seen: set[str], tiers: frozenset[str]) -> TierRule:
     if not isinstance(tier, str) or tier not in tiers:
         raise TierError(f"tier rule {rule_id} names unknown tier {tier!r}")
     pattern = raw["pattern"]
-    if not isinstance(pattern, str) or not pattern:
+    if not isinstance(pattern, str) or not pattern.strip():
         raise TierError(f"tier rule {rule_id} has no pattern")
     try:
         compiled = re.compile(pattern, re.IGNORECASE)
@@ -265,7 +265,7 @@ def _complexity(raw: Any) -> Complexity | None:
     if not isinstance(chars, int) or isinstance(chars, bool) or chars < 1:
         raise TierError("complexity chars is not a positive integer")
     pattern = raw["pattern"]
-    if not isinstance(pattern, str) or not pattern:
+    if not isinstance(pattern, str) or not pattern.strip():
         raise TierError("complexity has no pattern")
     try:
         return Complexity(chars=chars, pattern=re.compile(pattern, re.IGNORECASE))
@@ -275,6 +275,10 @@ def _complexity(raw: Any) -> Complexity | None:
 
 def parse_table(raw: Mapping[str, Any], *, digest: str = "") -> TierTable:
     """Validate one table. Every fault refuses the table, never one tier."""
+    if not isinstance(raw, Mapping):
+        raise TierError("tier table is not an object")
+    if not isinstance(digest, str):
+        raise TierError("tier table digest must be a string")
     if set(raw) - TABLE_FIELDS:
         raise TierError(f"tier table has unknown fields {sorted(set(raw) - TABLE_FIELDS)}")
     tiers = _tiers(raw.get("tiers"))
@@ -362,8 +366,18 @@ def _similarity(text: str, table: TierTable, embedder: Embedder) -> _Best | None
     """The best-scoring tier, its score and its lead over the runner-up."""
     texts = [text, *(exemplar for tier in table.tiers for exemplar in tier.exemplars)]
     vectors = embedder.embed(texts)
-    if not isinstance(vectors, list) or len(vectors) != len(texts) or not vectors[0]:
+    if not isinstance(vectors, list) or len(vectors) != len(texts):
         raise RetrievalUnavailable("embedder returned the wrong number of vectors")
+    for vec in vectors:
+        if (
+            not isinstance(vec, list)
+            or not vec
+            or not all(
+                isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+                for x in vec
+            )
+        ):
+            raise RetrievalUnavailable("embedder returned a malformed vector")
     scored: dict[str, float] = {}
     position = 1
     for tier in table.tiers:
