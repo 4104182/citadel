@@ -29,7 +29,18 @@ from citadel.tools import CommandDenied, build_argv, codemode
 from citadel.tools.bounds import DEFAULT_OUTPUT_LIMIT, Bounded, bound
 
 COMMAND_TIMEOUT_SECONDS = 30
-MAX_OUTPUT_BYTES = int(os.environ.get("CITADEL_TOOL_OUTPUT_MAX_BYTES", DEFAULT_OUTPUT_LIMIT))
+def _positive_int_env(variable: str, default: int) -> int:
+    raw = os.environ.get(variable, "").strip()
+    if not raw:
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        return default
+    return value if value > 0 else default
+
+
+MAX_OUTPUT_BYTES = _positive_int_env("CITADEL_TOOL_OUTPUT_MAX_BYTES", DEFAULT_OUTPUT_LIMIT)
 DLP_URL = os.environ.get("CITADEL_DLP_URL", "http://presidio:3000")
 
 # Nothing from the ambient environment reaches the child process. The GitHub
