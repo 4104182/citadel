@@ -18,5 +18,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+if ! command -v sops >/dev/null 2>&1; then
+  echo "policy-drift: sops is not installed; could not compare" >&2
+  exit 2
+fi
+if [ ! -f secrets/citadel.env ] || [ ! -s secrets/citadel.env ]; then
+  echo "policy-drift: missing or empty secrets/citadel.env; could not compare" >&2
+  exit 2
+fi
+
 exec sops exec-env secrets/citadel.env \
   'docker compose --profile tools run --rm policy-bootstrap python -m citadel.policy.drift'
