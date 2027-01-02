@@ -89,7 +89,7 @@ def pack_names(root: Path | None = None) -> frozenset[str]:
     return frozenset(
         entry.name
         for entry in entries
-        if not entry.is_symlink() and entry.is_dir() and AGENT_NAME.match(entry.name)
+        if not entry.is_symlink() and entry.is_dir() and AGENT_NAME.fullmatch(entry.name)
     )
 
 
@@ -133,7 +133,7 @@ def _contained_pack(entry: Path, root: Path, agent: str) -> Path:
 
 def load_pack(agent: str, directory: Path | None = None) -> SkillPack:
     """Load one agent's pack, or refuse. Never returns unverified text."""
-    if not AGENT_NAME.match(agent):
+    if not AGENT_NAME.fullmatch(agent):
         raise SkillPackMissing(f"no skill pack for agent {agent!r}")
     root = (skills_root() if directory is None else directory).resolve()
     folder = _pack_directory(root, agent)
