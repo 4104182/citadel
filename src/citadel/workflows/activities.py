@@ -49,7 +49,18 @@ FETCHER_URL = os.environ.get("CITADEL_FETCHER_URL", "http://fetcher:8040")
 # A tool result is part of the activity's return value, which Temporal
 # stores in event history: an uncapped 64 KB body becomes 64 KB of history
 # per call, and a few calls reach the 256 KB warning.
-EVENT_OUTPUT_LIMIT = int(os.environ.get("CITADEL_EVENT_OUTPUT_MAX_BYTES", DEFAULT_EVENT_LIMIT))
+def _positive_int_env(variable: str, default: int) -> int:
+    raw = os.environ.get(variable, "").strip()
+    if not raw:
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        return default
+    return value if value > 0 else default
+
+
+EVENT_OUTPUT_LIMIT = _positive_int_env("CITADEL_EVENT_OUTPUT_MAX_BYTES", DEFAULT_EVENT_LIMIT)
 
 
 def _reject_json_constant(value: str) -> Any:
