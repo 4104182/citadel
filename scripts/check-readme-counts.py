@@ -71,7 +71,7 @@ def parse_services(path: Path) -> dict[str, Service]:
             if key == "profiles":
                 services[current].profiled = True
             elif key == "restart":
-                services[current].restart = value.strip().strip("\"'")
+                services[current].restart = value.split("#", 1)[0].strip().strip("\"'")
             elif key == "healthcheck":
                 services[current].healthcheck = True
     return services
@@ -79,15 +79,18 @@ def parse_services(path: Path) -> dict[str, Service]:
 
 def collected_tests() -> int:
     """Run pytest's collection only, so the suite is not executed twice."""
-    proc = subprocess.run(
-        # addopts already carries -q; a second one hides the "N tests collected" line.
-        [sys.executable, "-m", "pytest", "--collect-only", "-p", "no:cacheprovider"],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=60,
-    )
+    try:
+        proc = subprocess.run(
+            # addopts already carries -q; a second one hides the "N tests collected" line.
+            [sys.executable, "-m", "pytest", "--collect-only", "-p", "no:cacheprovider"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=60,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise SystemExit(f"pytest collection failed: {exc}") from exc
     output = proc.stdout + proc.stderr
     match = re.search(r"(\d+) tests? collected", output)
     if proc.returncode != 0 or match is None:
@@ -122,7 +125,10 @@ def main() -> int:
     parser.add_argument("--print", action="store_true", help="print the measured counts and exit")
     args = parser.parse_args()
 
-    services = parse_services(ROOT / "compose.yaml")
+    try:
+        services = parse_services(ROOT / "compose.yaml")
+    except (OSError, UnicodeDecodeError) as exc:
+        return fail(f"compose.yaml: unreadable ({exc})")
     if not services:
         return fail("compose.yaml: no services parsed; the parser or the file changed shape")
 
@@ -145,7 +151,11 @@ def main() -> int:
             print(f"{key}: {value}")
         return 0
 
-    text = re.sub(r"\s+", " ", (ROOT / "README.md").read_text(encoding="utf-8"))
+    try:
+        readme_raw = (ROOT / "README.md").read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        return fail(f"README.md: unreadable ({exc})")
+    text = re.sub(r"\s+", " ", readme_raw)
     errors: list[str] = []
     check(
         "What runs today: make up",
