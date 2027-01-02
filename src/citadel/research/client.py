@@ -35,6 +35,8 @@ class ResearchRefused(ResearchError):
 
 
 def _read(response: Any, limit: int = MAX_RESPONSE_BYTES) -> bytes:
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
+        raise ValueError("limit must be an integer >= 1")
     body: bytes = response.read(limit)
     return body
 
