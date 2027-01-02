@@ -203,7 +203,14 @@ def _blob_text(
     repo: str, entry: dict[str, Any], headers: dict[str, str], opener: Callable[..., Any] | None
 ) -> str | None:
     """One file's text, or None for a binary or an oversized blob."""
-    if entry.get("type") != "blob" or int(entry.get("size", 0)) > MAX_FILE_BYTES:
+    size = entry.get("size", 0)
+    if (
+        entry.get("type") != "blob"
+        or isinstance(size, bool)
+        or not isinstance(size, int)
+        or size < 0
+        or size > MAX_FILE_BYTES
+    ):
         return None
     blob = _github_json(
         Request(f"{GITHUB_API}/repos/{repo}/git/blobs/{entry['sha']}", headers=headers), opener
