@@ -19,6 +19,14 @@ from citadel import net
 from citadel.retrieval.errors import RetrievalUnavailable
 
 TIMEOUT: int = 30
+MAX_RESPONSE_BYTES: int = 16_777_216
+
+
+def _read_body(response: Any, limit: int = MAX_RESPONSE_BYTES) -> bytes:
+    raw = response.read(limit + 1)
+    if len(raw) > limit:
+        raise RetrievalUnavailable(f"embedding response exceeded {limit} bytes")
+    return raw
 
 
 def _reject_json_constant(value: str) -> Any:
@@ -67,7 +75,7 @@ class OmniRouteEmbedder:
         )
         try:
             with net.open_url(request, timeout=self.timeout, opener=self._opener) as response:
-                body = json.loads(response.read(), parse_constant=_reject_json_constant)
+                body = json.loads(_read_body(response), parse_constant=_reject_json_constant)
         except (URLError, OSError, ValueError) as exc:
             raise RetrievalUnavailable(f"embedding endpoint failed: {exc}") from exc
         return _vectors(body, expected=len(texts))
