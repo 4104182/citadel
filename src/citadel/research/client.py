@@ -60,6 +60,7 @@ def _search_payload(query: str, base_url: str, opener: Opener | None) -> object:
         with open_url(request, timeout=SEARCH_TIMEOUT, opener=opener) as response:
             return json.loads(_read(response), parse_constant=_reject_json_constant)
     except urllib.error.HTTPError as exc:
+        exc.close()
         raise ResearchError(f"SearXNG refused the query: HTTP {exc.code}") from exc
     except (OSError, ValueError) as exc:
         raise ResearchError(f"SearXNG did not answer: {exc}") from exc
@@ -108,7 +109,9 @@ def _fetcher_payload(url: str, base_url: str, opener: Opener | None) -> object:
         with open_url(request, timeout=FETCH_TIMEOUT, opener=opener) as response:
             return json.loads(_read(response), parse_constant=_reject_json_constant)
     except urllib.error.HTTPError as exc:
-        detail = _detail(exc.read())
+        with exc:
+            raw_error = _read(exc)
+        detail = _detail(raw_error)
         if exc.code in (400, 422):
             raise ResearchRefused(detail or "the fetcher refused the target") from exc
         raise ResearchError(f"the fetcher failed: HTTP {exc.code} {detail}".strip()) from exc

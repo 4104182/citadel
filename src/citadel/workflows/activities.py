@@ -820,7 +820,8 @@ class ToolActivities:
             # A tool service that answered is deterministic: retrying the same
             # request would get the same answer, and for a write it could repeat
             # a side effect. So this is a result, not an exception.
-            raw = exc.read().decode("utf-8", errors="replace")
+            with exc:
+                raw = exc.read().decode("utf-8", errors="replace")
             reports = _dlp_reports(_json_or_none(raw))
             if reports is not None:
                 self._audit_dlp(call, reports)

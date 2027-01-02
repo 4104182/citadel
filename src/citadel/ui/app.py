@@ -551,7 +551,8 @@ def create_app(
             with open_url(request, timeout=10) as response:
                 return response.status, response.read().decode()
         except urllib.error.HTTPError as exc:
-            return exc.code, exc.read().decode()
+            with exc:
+                return exc.code, exc.read().decode("utf-8", errors="replace")
 
     def _api_url(path: str) -> str:
         """The configured API origin plus a path: a caller can change the path, never

@@ -189,3 +189,32 @@ def test_a_fetch_answer_has_to_be_a_page(body: Any) -> None:
 def test_a_fetch_answer_that_is_not_an_object_is_an_error() -> None:
     with pytest.raises(client.ResearchError, match="no object"):
         client.fetch_page("https://a.test/x", base_url=BASE, opener=Reply(["page"]))
+
+
+def test_fetch_and_search_close_http_error_and_bound_error_read() -> None:
+    closed: list[str] = []
+    read_limits: list[int] = []
+
+    class TrackingBody(io.BytesIO):
+        def read(self, size: int | None = -1) -> bytes:
+            read_limits.append(-1 if size is None else size)
+            return super().read(size)
+
+        def close(self) -> None:
+            closed.append("closed")
+            super().close()
+
+    search_err = urllib.error.HTTPError(
+        f"{BASE}/search", 502, "Bad Gateway", Message(), TrackingBody(b"bad")
+    )
+    with pytest.raises(client.ResearchError, match="HTTP 502"):
+        client.search_web("q", base_url=BASE, opener=rejects(search_err))
+
+    fetch_err = urllib.error.HTTPError(
+        f"{BASE}/fetch", 503, "Unavailable", Message(), TrackingBody(b'{"detail":"busy"}')
+    )
+    with pytest.raises(client.ResearchError, match="HTTP 503 busy"):
+        client.fetch_page("https://a.test/x", base_url=BASE, opener=rejects(fetch_err))
+
+    assert len(closed) == 2
+    assert read_limits == [client.MAX_RESPONSE_BYTES]
