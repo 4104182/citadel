@@ -42,7 +42,7 @@ class DiffUnavailable(Exception):
 
 
 def _repo(value: Any) -> str:
-    if not isinstance(value, str) or len(value) > _MAX_NAME or not _REPO.match(value):
+    if not isinstance(value, str) or len(value) > _MAX_NAME or not _REPO.fullmatch(value):
         raise DiffUnavailable("the approval names no repository the operator can compare")
     owner, name = value.split("/")
     if ".." in value or owner in {".", ".."} or name in {".", ".."}:
@@ -55,7 +55,7 @@ def _ref(label: str, value: Any) -> str:
         raise DiffUnavailable(
             f"the approval's {label} is not a branch name the operator can compare"
         )
-    if not _REF.match(value) or value.endswith(("/", ".")):
+    if not _REF.fullmatch(value) or value.endswith(("/", ".")):
         raise DiffUnavailable(
             f"the approval's {label} is not a branch name the operator can compare"
         )
