@@ -83,8 +83,19 @@ READ_ROLES: Final = frozenset({"operator", "approver", "viewer", "admin", "audit
 # configuration: the value is recorded in the run's input, the child's timer and
 # the pending row's `expires_at`, so the workers, the console and the operator
 # all work from what the run started with instead of from their own environments.
-APPROVAL_TTL_SECONDS: Final = int(
-    os.environ.get("CITADEL_APPROVAL_TTL_SECONDS", str(DEFAULT_APPROVAL_TTL_SECONDS))
+def _positive_int_env(variable: str, default: int) -> int:
+    raw = os.environ.get(variable, "").strip()
+    if not raw:
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        return default
+    return value if value > 0 else default
+
+
+APPROVAL_TTL_SECONDS: Final = _positive_int_env(
+    "CITADEL_APPROVAL_TTL_SECONDS", DEFAULT_APPROVAL_TTL_SECONDS
 )
 
 
