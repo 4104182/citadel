@@ -184,6 +184,8 @@ def eval_sample(result: str) -> None:
 
 
 def approval_decision(decision: str, seconds: float) -> None:
+    if not math.isfinite(seconds):
+        return
     APPROVAL_WAIT.labels(decision=_label(decision, APPROVAL_DECISIONS)).observe(max(seconds, 0.0))
 
 
