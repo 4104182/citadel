@@ -355,7 +355,11 @@ def _spans(payload: Any, text_length: int) -> list[tuple[int, int, str, float]]:
         score, entity = item["score"], item["entity_type"]
         if not _is_int(start) or not _is_int(end):
             raise DlpUnavailable("detector span has a non-integer offset")
-        if not isinstance(score, (int, float)) or isinstance(score, bool):
+        if (
+            not isinstance(score, (int, float))
+            or isinstance(score, bool)
+            or not math.isfinite(score)
+        ):
             raise DlpUnavailable("detector span has a non-numeric score")
         if not isinstance(entity, str) or not entity:
             raise DlpUnavailable("detector span names no entity type")
