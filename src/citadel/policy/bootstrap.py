@@ -76,7 +76,7 @@ def _admin_get(base: str, path: str, token: str) -> Any:
 
 
 def admin_token() -> str:
-    base = os.environ.get("KEYCLOAK_ADMIN_URL", "http://keycloak:8080")
+    base = os.environ.get("KEYCLOAK_ADMIN_URL", "http://keycloak:8080").rstrip("/")
     realm = os.environ.get("KEYCLOAK_REALM", "citadel")
     out = _post_form(
         f"{base}/realms/master/protocol/openid-connect/token",
@@ -99,7 +99,9 @@ def admin_token() -> str:
 
 
 def user_id(username: str, token: str) -> str:
-    base = os.environ.get("KEYCLOAK_ADMIN_URL", "http://keycloak:8080")
+    if not isinstance(username, str) or not username.strip():
+        raise PolicyError("keycloak username must be a non-empty string")
+    base = os.environ.get("KEYCLOAK_ADMIN_URL", "http://keycloak:8080").rstrip("/")
     realm = os.environ.get("KEYCLOAK_REALM", "citadel")
     encoded_realm = urllib.parse.quote(realm, safe="")
     encoded_username = urllib.parse.quote(username, safe="")
@@ -203,6 +205,8 @@ def _document_uris(root: Path) -> list[str]:
 
 def tuple_keys(page: dict[str, Any]) -> set[tuple[str, str, str]]:
     """The (user, relation, object) triples in one `/read` page."""
+    if not isinstance(page, dict):
+        raise PolicyError("openfga read returned something other than an object")
     items = page.get("tuples", [])
     if not isinstance(items, list):
         raise PolicyError("openfga read returned non-list tuples")
@@ -212,8 +216,15 @@ def tuple_keys(page: dict[str, Any]) -> set[tuple[str, str, str]]:
             raise PolicyError("openfga read returned malformed tuple entry")
         key = item["key"]
         user, relation, obj = key.get("user"), key.get("relation"), key.get("object")
-        if not (isinstance(user, str) and isinstance(relation, str) and isinstance(obj, str)):
-            raise PolicyError("openfga read returned non-string tuple key")
+        if not (
+            isinstance(user, str)
+            and user.strip()
+            and isinstance(relation, str)
+            and relation.strip()
+            and isinstance(obj, str)
+            and obj.strip()
+        ):
+            raise PolicyError("openfga read returned invalid tuple key")
         result.add((user, relation, obj))
     return result
 
@@ -234,13 +245,16 @@ def existing_tuples(api_url: str, store_id: str) -> set[tuple[str, str, str]]:
     found: set[tuple[str, str, str]] = set()
     seen_tokens: set[str] = set()
     token = ""
+    if not isinstance(store_id, str) or not store_id.strip():
+        raise PolicyError("openfga store_id must be a non-empty string")
+    base_url = api_url.rstrip("/")
     encoded_store_id = urllib.parse.quote(store_id, safe="")
     while True:
         body: dict[str, Any] = {"page_size": 100}
         if token:
             body["continuation_token"] = token
         req = urllib.request.Request(
-            f"{api_url}/stores/{encoded_store_id}/read",
+            f"{base_url}/stores/{encoded_store_id}/read",
             data=json.dumps(body, allow_nan=False).encode(),
             headers={"Content-Type": "application/json", **auth_headers()},
             method="POST",
