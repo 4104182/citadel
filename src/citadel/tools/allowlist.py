@@ -182,15 +182,17 @@ def _matches(entry: AllowedCommand, tokens: Sequence[str]) -> bool:
         return False
 
     positional = 0
+    after_double_dash = False
     index = n
     while index < len(tokens):
         token = tokens[index]
-        if token == "--":
+        if not after_double_dash and token == "--":
             # Never rewrite arguments for the caller; anything after it is
             # positional and still bounded.
+            after_double_dash = True
             index += 1
             continue
-        if token.startswith("-"):
+        if not after_double_dash and token.startswith("-"):
             if token in entry.flags:
                 index += 1
                 continue
