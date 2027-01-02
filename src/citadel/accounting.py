@@ -62,6 +62,8 @@ class Budget:
             return f"steps={steps} > max_steps={self.max_steps}"
         if usage.total > self.max_tokens:
             return f"tokens={usage.total} > max_tokens={self.max_tokens}"
+        if self.max_cost_usd is not None and not math.isfinite(self.max_cost_usd):
+            return f"max_cost_usd={self.max_cost_usd} is not finite"
         if self.max_cost_usd is not None and usage.cost_usd is not None:
             if not math.isfinite(usage.cost_usd):
                 return f"cost={usage.cost_usd} is not finite"
