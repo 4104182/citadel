@@ -182,9 +182,33 @@ def _serve_metrics(role: str) -> None:
         print(f"worker {role} metrics unavailable on :{port}: {exc}", file=sys.stderr, flush=True)
 
 
+def _write_heartbeat(path: Path) -> None:
+    """Write the heartbeat timestamp atomically without following a symlink."""
+    if path.is_symlink():
+        raise ValueError(f"refusing to write heartbeat through symlink: {path}")
+    fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        try:
+            handle = os.fdopen(fd, "w", encoding="utf-8")
+        except BaseException:
+            os.close(fd)
+            raise
+        with handle:
+            handle.write(str(time.time()))
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_name, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
 def _beat(stop: threading.Event) -> None:
     while not stop.wait(HEARTBEAT_INTERVAL):
-        HEARTBEAT.write_text(str(time.time()))
+        _write_heartbeat(HEARTBEAT)
 
 
 async def serve(role: str) -> None:
@@ -242,7 +266,7 @@ def main() -> int:
 
     stopping = threading.Event()
     threading.Thread(target=_beat, args=(stopping,), daemon=True).start()
-    HEARTBEAT.write_text(str(time.time()))
+    _write_heartbeat(HEARTBEAT)
 
     # A worker has no HTTP server of its own; the registry is exposed on its own port.
     _serve_metrics(role)
