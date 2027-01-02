@@ -34,8 +34,17 @@ class Usage:
 
     def add(self, other: Usage) -> Usage:
         """Totals propagate doubt: one unreported call makes the total unreported."""
-        both_reported = self.cost_source == "reported" and other.cost_source == "reported"
-        cost = (self.cost_usd or 0.0) + (other.cost_usd or 0.0) if both_reported else None
+        both_reported = (
+            self.cost_source == "reported"
+            and other.cost_source == "reported"
+            and self.cost_usd is not None
+            and other.cost_usd is not None
+        )
+        cost = (
+            self.cost_usd + other.cost_usd
+            if both_reported and self.cost_usd is not None and other.cost_usd is not None
+            else None
+        )
         return Usage(
             prompt_tokens=self.prompt_tokens + other.prompt_tokens,
             completion_tokens=self.completion_tokens + other.completion_tokens,
@@ -60,13 +69,19 @@ class Budget:
     def exceeded(self, usage: Usage, steps: int) -> str | None:
         if steps > self.max_steps:
             return f"steps={steps} > max_steps={self.max_steps}"
+        if usage.prompt_tokens < 0 or usage.completion_tokens < 0:
+            return f"tokens={usage.prompt_tokens}+{usage.completion_tokens} is negative"
         if usage.total > self.max_tokens:
             return f"tokens={usage.total} > max_tokens={self.max_tokens}"
         if self.max_cost_usd is not None and not math.isfinite(self.max_cost_usd):
             return f"max_cost_usd={self.max_cost_usd} is not finite"
+        if self.max_cost_usd is not None and self.max_cost_usd < 0:
+            return f"max_cost_usd={self.max_cost_usd} is negative"
         if self.max_cost_usd is not None and usage.cost_usd is not None:
             if not math.isfinite(usage.cost_usd):
                 return f"cost={usage.cost_usd} is not finite"
+            if usage.cost_usd < 0:
+                return f"cost={usage.cost_usd} is negative"
             if usage.cost_usd > self.max_cost_usd:
                 return f"cost={usage.cost_usd:.6f} > max_cost_usd={self.max_cost_usd}"
         return None
