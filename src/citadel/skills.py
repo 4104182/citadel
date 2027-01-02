@@ -21,6 +21,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -167,7 +168,9 @@ def write_manifests(root: Path | None = None) -> list[Path]:
         if path.is_symlink():
             raise SkillPackError(f"{path} is a symlink; refusing to lock through it")
         current = (
-            json.loads(path.read_text(encoding="utf-8"), parse_constant=_reject_json_constant)
+            json.loads(
+                _read_nofollow(path).decode("utf-8"), parse_constant=_reject_json_constant
+            )
             if path.exists()
             else {}
         )
@@ -192,7 +195,9 @@ def _manifest(folder: Path, agent: str) -> dict[str, Any]:
         # A link here would let the whole pin set come from outside the pack.
         raise SkillPackError(f"{path} is a symlink; the manifest must be a real file")
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"), parse_constant=_reject_json_constant)
+        raw = json.loads(
+            _read_nofollow(path).decode("utf-8"), parse_constant=_reject_json_constant
+        )
     except (OSError, ValueError) as exc:
         raise SkillPackError(f"{path} is unreadable: {exc}") from exc
     return _check_manifest(raw, path, agent)
@@ -269,8 +274,13 @@ def _read_nofollow(path: Path) -> bytes:
     The component walk in `_pinned_path` closes the manifest holes; this closes
     the gap between that check and the open on platforms with `O_NOFOLLOW`.
     """
-    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    fd = os.open(
+        path,
+        os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0),
+    )
     try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise SkillPackError(f"{path} is not a regular file")
         handle = os.fdopen(fd, "rb")
     except BaseException:
         with contextlib.suppress(OSError):
