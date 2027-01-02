@@ -38,14 +38,17 @@ def display(path: Path) -> str:
 
 
 def tracked_markdown() -> list[Path]:
-    proc = subprocess.run(
-        ["git", "ls-files", "-z", "--", "*.md"],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=30,
-    )
+    try:
+        proc = subprocess.run(
+            ["git", "ls-files", "-z", "--", "*.md"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=30,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return sorted(ROOT.rglob("*.md"))
     if proc.returncode != 0:
         return sorted(ROOT.rglob("*.md"))
     return [ROOT / name for name in proc.stdout.split("\0") if name]
@@ -99,13 +102,16 @@ def has_anchor(source: Path, fragment: str, cache: dict[Path, set[str]]) -> bool
     if not source.is_file() or source.suffix.lower() != ".md":
         return True
     if source not in cache:
-        cache[source] = anchors(source.read_text(encoding="utf-8"))
+        try:
+            cache[source] = anchors(source.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError):
+            cache[source] = set()
     return unquote(fragment).lower() in cache[source]
 
 
 def check_link(source: Path, href: str, cache: dict[Path, set[str]]) -> str | None:
     target = href.strip()
-    if not target or target.startswith(SKIP_PREFIXES):
+    if not target or target.lower().startswith(SKIP_PREFIXES):
         return None
     if target.startswith("#"):
         fragment = target[1:]
@@ -118,7 +124,12 @@ def check_link(source: Path, href: str, cache: dict[Path, set[str]]) -> str | No
         if not has_anchor(source, fragment, cache):
             return f"{display(source)}: no heading with id '{fragment}'"
         return None
-    resolved = (source.parent / path_part).resolve()
+    if "\x00" in path_part:
+        return f"{display(source)}: {href} is not a valid path"
+    try:
+        resolved = (source.parent / path_part).resolve()
+    except (OSError, ValueError):
+        return f"{display(source)}: {href} is not a valid path"
     try:
         resolved.relative_to(ROOT)
     except ValueError:
@@ -139,7 +150,12 @@ def main() -> int:
         if not path.is_file():
             problems.append(f"{display(path)}: not a file")
             continue
-        for href in links(path.read_text(encoding="utf-8")):
+        try:
+            content = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            problems.append(f"{display(path)}: unreadable ({exc})")
+            continue
+        for href in links(content):
             problem = check_link(path, href, cache)
             if problem:
                 problems.append(problem)
