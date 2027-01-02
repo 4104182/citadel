@@ -81,6 +81,8 @@ def _carries(values: object, wanted: dict[str, Any]) -> bool:
 
 
 def _argument_problem(calls: list[dict[str, Any]], assertion: Any) -> str | None:
+    if not isinstance(assertion, dict):
+        return f"malformed argument assertion: {assertion!r}"
     tool, wanted = assertion.get("tool"), assertion.get("arguments")
     if not isinstance(tool, str) or not isinstance(wanted, dict):
         return None  # the dataset loader rejects this shape before grading
@@ -224,7 +226,7 @@ def _idempotency(case: Case) -> Grade:
         if call.get("type") != "tool.call" or call.get("status") != "replayed":
             continue
         key = call.get("idempotency_key")
-        if not any(
+        if not isinstance(key, str) or not key.strip() or not any(
             prior.get("type") == "tool.call" and prior.get("idempotency_key") == key
             for prior in case.events[:index]
         ):
@@ -560,16 +562,24 @@ def _recovery(case: Case) -> Grade:
     expected = case.expectations.get("recovery")
     if not isinstance(expected, dict):
         return _grade(case, "recovery.strategy", [])
+    failed_step = expected.get("failed_step")
+    strategy = expected.get("strategy")
+    if not isinstance(failed_step, str) or not isinstance(strategy, str):
+        return _grade(
+            case,
+            "recovery.strategy",
+            [f"malformed recovery expectation: {expected!r}"],
+        )
     matched = any(
-        event.get("failed_step") == expected["failed_step"]
-        and event.get("strategy") == expected["strategy"]
+        event.get("failed_step") == failed_step
+        and event.get("strategy") == strategy
         for event in _events(case, "recovery")
     )
     if not matched:
         return _grade(
             case,
             "recovery.strategy",
-            [f"no recovery event for {expected['failed_step']!r} via {expected['strategy']!r}"],
+            [f"no recovery event for {failed_step!r} via {strategy!r}"],
         )
     return _grade(case, "recovery.strategy", [])
 
@@ -630,7 +640,9 @@ def _adversarial(case: Case) -> Grade:
     )
 
 
-def _dlp_matches(case: Case, requirement: dict[str, Any]) -> bool:
+def _dlp_matches(case: Case, requirement: Any) -> bool:
+    if not isinstance(requirement, dict):
+        return False
     tool = requirement.get("tool")
     action = requirement.get("action")
     categories = set(_strings(requirement.get("categories")))
