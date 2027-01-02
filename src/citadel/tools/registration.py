@@ -134,7 +134,16 @@ def evaluate(
     tools = catalog if catalog is not None else load_catalog()
     reviewed = pins if pins is not None else load_pins()
     if isinstance(entry, Mapping):
-        name, digest = _name(entry), description_digest(entry)
+        name = _name(entry)
+        try:
+            digest = description_digest(entry)
+        except (TypeError, ValueError):
+            return Registration(
+                name=name,
+                digest="",
+                accepted=False,
+                reason="the entry metadata is not valid JSON",
+            )
         reason = _denial(entry, tools, reviewed)
     else:
         name, digest, reason = "", description_digest({}), "the entry is not an object"
