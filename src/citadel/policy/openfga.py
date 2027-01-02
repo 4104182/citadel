@@ -48,8 +48,14 @@ class OpenFgaChecker:
             )
         except Exception as exc:  # noqa: BLE001 - a read that fails must not widen
             raise PolicyError(f"openfga list-objects failed: {exc}") from exc
-        objects: list[str] = list(getattr(response, "objects", None) or [])
-        return sorted(documents.uri_of(name) for name in objects)
+        raw_objects = getattr(response, "objects", None)
+        if raw_objects is None:
+            return []
+        if not isinstance(raw_objects, list) or not all(
+            isinstance(item, str) for item in raw_objects
+        ):
+            raise PolicyError("openfga list-objects returned invalid objects")
+        return sorted(documents.uri_of(name) for name in raw_objects)
 
     def _check(self, *, user: str, relation: str, obj: str) -> bool:
         try:
