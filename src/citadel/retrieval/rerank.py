@@ -61,6 +61,8 @@ class TeiReranker:
 
 
 def _scores(body: Any, *, count: int, top_n: int) -> list[tuple[int, float]]:  # noqa: ANN401
+    if isinstance(top_n, bool) or not isinstance(top_n, int) or top_n < 1:
+        raise ValueError(f"top_n must be a positive integer, got {top_n!r}")
     if not isinstance(body, list):
         raise RetrievalUnavailable("reranker returned a malformed response")
     ranked: list[tuple[int, float]] = []
