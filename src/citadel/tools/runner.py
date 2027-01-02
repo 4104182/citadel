@@ -144,7 +144,12 @@ def _output_limit(command: Any) -> int:  # noqa: ANN401 - an allowlist entry
     to grep. The override lives on the allowlist entry, so raising it is a catalog
     change with a review attached rather than an environment variable nobody sees.
     """
-    return int(command.output_limit or MAX_OUTPUT_BYTES)
+    limit = command.output_limit
+    if limit is None or limit == 0:
+        return MAX_OUTPUT_BYTES
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 0:
+        raise ValueError(f"invalid output_limit: {limit!r}")
+    return limit
 
 
 def _code_source(request: ExecuteRequest) -> str:
