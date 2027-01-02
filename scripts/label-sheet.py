@@ -15,9 +15,13 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
+import os
+import stat
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -30,8 +34,53 @@ RUBRICS = ROOT / "evals" / "golden" / "rubrics.json"
 DIMENSIONS = ("plan", "grounding", "recovery", "escalation")
 
 
+MAX_ARTIFACT_BYTES = 16 * 1024 * 1024
+
+
 def _reject_json_constant(value: str) -> Any:
     raise ValueError(f"non-finite JSON constant: {value}")
+
+
+def _read_regular_text(path: Path, limit: int = MAX_ARTIFACT_BYTES) -> str:
+    """Read bounded UTF-8 text from a regular file without following symlinks or blocking."""
+    flags = (
+        os.O_RDONLY
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_NONBLOCK", 0)
+        | getattr(os, "O_CLOEXEC", 0)
+    )
+    fd = os.open(path, flags)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError(f"path is not a regular file: {path}")
+        handle = os.fdopen(fd, "rb")
+    except BaseException:
+        os.close(fd)
+        raise
+    with handle:
+        raw = handle.read(limit + 1)
+    if len(raw) > limit:
+        raise ValueError(f"file exceeds {limit} bytes: {path}")
+    return raw.decode("utf-8")
+
+
+def _write_atomic(path: Path, content: str) -> None:
+    """Write UTF-8 text to a temp file in the same directory and replace atomically."""
+    fd, name = tempfile.mkstemp(dir=path.parent, suffix=".part")
+    try:
+        try:
+            handle = os.fdopen(fd, "w", encoding="utf-8")
+        except BaseException:
+            with contextlib.suppress(OSError):
+                os.close(fd)
+            raise
+        with handle:
+            handle.write(content)
+        os.replace(name, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            Path(name).unlink(missing_ok=True)
+        raise
 
 
 def sheet_path(version: int) -> Path:
@@ -79,7 +128,11 @@ def _carried_scores(path: Path | None) -> dict[str, str]:
         return {}
     found: dict[str, str] = {}
     item = ""
-    for line in path.read_text(encoding="utf-8").splitlines():
+    try:
+        text = _read_regular_text(path)
+    except FileNotFoundError:
+        return {}
+    for line in text.splitlines():
         if line.startswith("## item-"):
             item = line[3:].strip()
         elif item and line.startswith("score: ") and any(c in "1234" for c in line[7:]):
@@ -95,7 +148,7 @@ def render(
     by_case = {case.id: case for case in load_cases(SAMPLE)}
     # Only this version's own sheet carries scores forward. A rubric bump changes what a
     # level means, so reusing labels written under the previous anchors measures neither.
-    carried = _carried_scores(target if target is not None and target.exists() else None)
+    carried = _carried_scores(target)
     version = rubrics["rubric_version"]
 
     head = f"""# Judge calibration sheet — sample v1, rubric v{version}
@@ -160,8 +213,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    sample = json.loads(SAMPLE.read_text(encoding="utf-8"), parse_constant=_reject_json_constant)
-    rubrics = json.loads(RUBRICS.read_text(encoding="utf-8"), parse_constant=_reject_json_constant)
+    sample = json.loads(_read_regular_text(SAMPLE), parse_constant=_reject_json_constant)
+    rubrics = json.loads(_read_regular_text(RUBRICS), parse_constant=_reject_json_constant)
     version = args.version if args.version is not None else int(rubrics["rubric_version"])
     target, keyfile = sheet_path(version), key_path(version)
     sheet, key = render(sample, rubrics, target)
@@ -177,10 +230,10 @@ def main(argv: list[str] | None = None) -> int:
                 "score:" if line.startswith("score:") else line for line in text.splitlines()
             )
 
-        if form(target.read_text(encoding="utf-8")) != form(sheet):
+        if form(_read_regular_text(target)) != form(sheet):
             problems.append(f"{target.relative_to(ROOT)} is stale: run scripts/label-sheet.py")
         if (
-            json.loads(keyfile.read_text(encoding="utf-8"), parse_constant=_reject_json_constant)
+            json.loads(_read_regular_text(keyfile), parse_constant=_reject_json_constant)
             != key
         ):
             problems.append(f"{keyfile.relative_to(ROOT)} is stale: run scripts/label-sheet.py")
@@ -189,8 +242,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1 if problems else 0
 
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(sheet, encoding="utf-8")
-    keyfile.write_text(json.dumps(key, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    _write_atomic(target, sheet)
+    _write_atomic(keyfile, json.dumps(key, indent=2, allow_nan=False) + "\n")
     print(f"sheet: {len(key['items'])} items -> {target.relative_to(ROOT)}")
     return 0
 
