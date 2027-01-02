@@ -83,6 +83,8 @@ def mint_run_token(
         raise IdentityError("cannot mint a run token without a tenant")
     if isinstance(ttl_seconds, bool) or not isinstance(ttl_seconds, int) or ttl_seconds < 1:
         raise IdentityError("run token ttl_seconds must be a positive integer")
+    if not audiences:
+        raise IdentityError("cannot mint a run token without an audience")
     now = int(time.time())
     context = RunContext(
         run_id=run_id or str(uuid.uuid4()),
