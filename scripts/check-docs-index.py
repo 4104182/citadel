@@ -42,15 +42,18 @@ def display(path: Path) -> str:
 
 def docs_pages() -> list[Path]:
     """Every tracked Markdown page under docs/, including the index itself."""
-    proc = subprocess.run(
-        ["git", "ls-files", "-z", "--", "docs/"],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=30,
-    )
-    if proc.returncode != 0:
+    try:
+        proc = subprocess.run(
+            ["git", "ls-files", "-z", "--", "docs/"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=30,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        proc = None
+    if proc is None or proc.returncode != 0:
         names = [str(path.relative_to(ROOT)) for path in sorted((ROOT / "docs").rglob("*.md"))]
     else:
         names = [name for name in proc.stdout.split("\0") if name.endswith(".md")]
@@ -74,12 +77,17 @@ def links(markdown: str) -> list[str]:
 def resolve(source: Path, href: str) -> Path | None:
     """The on-disk target of a relative link, or None if it leaves the tree."""
     target = href.strip()
-    if not target or target.startswith(SKIP_PREFIXES):
+    if not target or target.lower().startswith(SKIP_PREFIXES):
         return None
     path_part = unquote(target.split("#", 1)[0].split("?", 1)[0])
     if not path_part:
         return None
-    resolved = (source.parent / path_part).resolve()
+    if "\x00" in path_part:
+        return None
+    try:
+        resolved = (source.parent / path_part).resolve()
+    except (OSError, ValueError):
+        return None
     try:
         resolved.relative_to(ROOT)
     except ValueError:
@@ -137,7 +145,12 @@ def main() -> int:
     direct: set[Path] = set()
     directories: set[Path] = set()
     stale: dict[Path, Path] = {}
-    for href in links(INDEX.read_text(encoding="utf-8")):
+    try:
+        index_text = INDEX.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        print(f"check-docs-index: {display(INDEX)} is unreadable ({exc})", file=sys.stderr)
+        return 1
+    for href in links(index_text):
         resolved = resolve(INDEX, href)
         if resolved is None:
             continue
@@ -153,7 +166,12 @@ def main() -> int:
     rows: dict[Path, Path] = {page: INDEX for page in direct}
     for page in sorted(direct):
         if page.suffix == ".md" and is_index_page(page):
-            for href in links(page.read_text(encoding="utf-8")):
+            try:
+                page_text = page.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError) as exc:
+                print(f"check-docs-index: {display(page)} is unreadable ({exc})", file=sys.stderr)
+                continue
+            for href in links(page_text):
                 child = resolve(page, href)
                 if child is None:
                     continue
