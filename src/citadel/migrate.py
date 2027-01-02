@@ -156,6 +156,17 @@ def apply_pending(conn: psycopg.Connection[Any], pending: Sequence[Migration]) -
     return [migration.version for migration in pending if _apply(conn, migration)]
 
 
+def _parse_port(raw: str) -> int:
+    text = raw.strip()
+    try:
+        port = int(text)
+    except ValueError as exc:
+        raise MigrationError(f"invalid PGPORT: {raw!r}") from exc
+    if not (1 <= port <= 65535):
+        raise MigrationError(f"PGPORT out of range (1..65535): {port}")
+    return port
+
+
 def _connect() -> psycopg.Connection[Any]:
     missing = [name for name in ("PGUSER", "PGDATABASE") if not os.environ.get(name)]
     if missing:
@@ -167,7 +178,7 @@ def _connect() -> psycopg.Connection[Any]:
         )
     return psycopg.connect(
         host=os.environ.get("PGHOST", "postgres"),
-        port=int(os.environ.get("PGPORT", "5432")),
+        port=_parse_port(os.environ.get("PGPORT", "5432")),
         user=os.environ["PGUSER"],
         dbname=os.environ["PGDATABASE"],
         password=Path(password_file).read_text(encoding="utf-8").strip(),
