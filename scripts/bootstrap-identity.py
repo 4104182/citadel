@@ -19,7 +19,7 @@ from typing import Any
 
 from citadel.net import open_url
 
-KC = os.environ.get("KEYCLOAK_URL", "http://127.0.0.1:18081")
+KC = os.environ.get("KEYCLOAK_URL", "http://127.0.0.1:18081").rstrip("/")
 REALM = os.environ.get("KEYCLOAK_REALM", "citadel")
 
 # Two tenants so cross-tenant tests have something real to cross.
@@ -45,16 +45,24 @@ def call(url: str, data: bytes | None, headers: dict[str, str], method: str = "G
                 else {"_status": r.status}
             )
     except urllib.error.HTTPError as e:
-        return {"_http": e.code, "_body": e.read().decode()[:300]}
+        try:
+            err_body = e.read(300).decode("utf-8", errors="replace")
+        finally:
+            e.close()
+        return {"_http": e.code, "_body": err_body}
 
 
 def admin_token() -> str:
+    user = os.environ.get("KEYCLOAK_ADMIN_USER", "")
+    password = os.environ.get("KEYCLOAK_ADMIN_PASSWORD", "")
+    if not user or not password:
+        sys.exit("KEYCLOAK_ADMIN_USER and KEYCLOAK_ADMIN_PASSWORD must be set")
     form = urllib.parse.urlencode(
         {
             "grant_type": "password",
             "client_id": "admin-cli",
-            "username": os.environ["KEYCLOAK_ADMIN_USER"],
-            "password": os.environ["KEYCLOAK_ADMIN_PASSWORD"],
+            "username": user,
+            "password": password,
         }
     ).encode()
     out = call(
@@ -63,9 +71,10 @@ def admin_token() -> str:
         {"Content-Type": "application/x-www-form-urlencoded"},
         "POST",
     )
-    if "access_token" not in out:
+    token = out.get("access_token") if isinstance(out, dict) else None
+    if not isinstance(token, str) or not token:
         sys.exit(f"admin login failed: {out}")
-    return out["access_token"]
+    return token
 
 
 def main() -> int:
