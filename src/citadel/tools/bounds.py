@@ -44,6 +44,8 @@ class Bounded:
 
 
 def digest(text: str) -> str:
+    if not isinstance(text, str):
+        raise TypeError(f"text must be a str, got {type(text).__name__}")
     return hashlib.sha256(text.encode("utf-8", errors="replace")).hexdigest()
 
 
@@ -58,6 +60,8 @@ def bound(text: str, *, limit: int = DEFAULT_OUTPUT_LIMIT) -> Bounded:
     head's budget, and a last pass trims the head if replacement characters
     pushed the encoding back over it.
     """
+    if not isinstance(text, str):
+        raise TypeError(f"text must be a str, got {type(text).__name__}")
     if isinstance(limit, bool) or not isinstance(limit, int) or limit < 0:
         raise ValueError(f"limit must be a non-negative int, got {limit!r}")
     raw = text.encode("utf-8", errors="replace")
@@ -68,7 +72,7 @@ def bound(text: str, *, limit: int = DEFAULT_OUTPUT_LIMIT) -> Bounded:
     tail_budget = max(0, limit // _TAIL_SHARE)
     marker = _marker(len(raw), len(raw) - limit, full_digest)
     head_budget = limit - tail_budget - len(marker.encode("utf-8"))
-    if head_budget <= 0:
+    def _clip_head() -> Bounded:
         # No room for a marker and both ends. Clip the head; the digest is still
         # on the object, which is where a caller reads it anyway.
         clipped = raw[:limit].decode("utf-8", errors="replace")
@@ -81,6 +85,9 @@ def bound(text: str, *, limit: int = DEFAULT_OUTPUT_LIMIT) -> Bounded:
             kept_bytes=len(clipped.encode("utf-8")),
         )
 
+    if head_budget <= 0:
+        return _clip_head()
+
     while True:
         head = raw[:head_budget].decode("utf-8", errors="replace")
         # A zero tail budget lands the slice at the end of the buffer: empty.
@@ -90,6 +97,9 @@ def bound(text: str, *, limit: int = DEFAULT_OUTPUT_LIMIT) -> Bounded:
         if len(encoded) <= limit or head_budget == 0:
             break
         head_budget = max(0, head_budget - 32)
+
+    if len(encoded) > limit:
+        return _clip_head()
 
     return Bounded(
         text=candidate,
