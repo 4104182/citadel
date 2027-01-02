@@ -24,6 +24,14 @@ from citadel import dlp
 from citadel.model.types import Reply, RequestedTool, Usage
 
 DEFAULT_TIMEOUT_SECONDS = 60
+MAX_RESPONSE_BYTES = 16 * 1024 * 1024
+
+
+def _read_bounded(stream: Any, limit: int = MAX_RESPONSE_BYTES) -> bytes:
+    data = stream.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError(f"response exceeded {limit} bytes")
+    return data
 Opener = Callable[..., Any]
 
 
@@ -209,8 +217,11 @@ class OmniRouteClient:
         started = time.monotonic()
         try:
             with self._opener(request, timeout=self.timeout) as response:
-                raw = response.read()
-        except (urllib.error.URLError, OSError) as exc:
+                raw = _read_bounded(response)
+        except urllib.error.HTTPError as exc:
+            exc.close()
+            raise ModelUnavailable(f"gateway unreachable: {exc}") from exc
+        except (urllib.error.URLError, OSError, ValueError) as exc:
             raise ModelUnavailable(f"gateway unreachable: {exc}") from exc
         latency_ms = int((time.monotonic() - started) * 1000)
 
