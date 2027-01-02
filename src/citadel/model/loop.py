@@ -112,7 +112,12 @@ def run_agent(
             steps.append(Step("run.end", "answered without tools"))
             return Trajectory("completed", tuple(steps), usage, reply.content)
 
-        conversation.append(_assistant_turn(reply))
+        try:
+            turn = _assistant_turn(reply)
+        except (TypeError, ValueError) as exc:
+            steps.append(Step("run.end", f"refused unserializable tool arguments: {exc}"))
+            return Trajectory("refused", tuple(steps), usage)
+        conversation.append(turn)
         for requested in reply.tools:
             decision = authorize(requested.name)
             steps.append(
