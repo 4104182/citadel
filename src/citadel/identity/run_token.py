@@ -81,6 +81,8 @@ def mint_run_token(
 ) -> tuple[str, RunContext]:
     if not principal.tenant_id:
         raise IdentityError("cannot mint a run token without a tenant")
+    if isinstance(ttl_seconds, bool) or not isinstance(ttl_seconds, int) or ttl_seconds < 1:
+        raise IdentityError("run token ttl_seconds must be a positive integer")
     now = int(time.time())
     context = RunContext(
         run_id=run_id or str(uuid.uuid4()),
