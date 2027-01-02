@@ -22,9 +22,11 @@ fi
 # environment (docker inspect), which is an accepted local trade-off: anyone
 # able to read that already has Docker access on this host.
 TOKEN="$(gh api -X POST -q .token "repos/$REPO/actions/runners/registration-token")"
-if [ -z "$TOKEN" ]; then
-  echo "GitHub did not return a registration token" >&2
-  exit 1
-fi
+case "$TOKEN" in
+  ""|null|*[[:space:]]*)
+    echo "GitHub did not return a registration token" >&2
+    exit 1
+    ;;
+esac
 
 RUNNER_TOKEN="$TOKEN" exec docker compose run --rm --build runner
