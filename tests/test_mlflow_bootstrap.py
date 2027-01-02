@@ -108,3 +108,28 @@ def test_an_unreachable_mlflow_is_a_failure_not_a_silent_no_op(
 
     assert mlflow_bootstrap.main() == 1
     assert "could not ensure MLflow experiment" in capsys.readouterr().err
+
+
+def test_http_error_404_stream_is_closed(monkeypatch: pytest.MonkeyPatch) -> None:
+    closed: list[str] = []
+
+    class TrackingBytesIO(io.BytesIO):
+        def close(self) -> None:
+            closed.append("closed")
+            super().close()
+
+    def urlopen(request: Any, timeout: Any = None) -> Reply:
+        if "get-by-name" in request.full_url:
+            raise urllib.error.HTTPError(
+                request.full_url, 404, "Not Found", Message(), TrackingBytesIO(b"{}")
+            )
+        if "experiments/get?" in request.full_url:
+            raise urllib.error.HTTPError(
+                request.full_url, 404, "Not Found", Message(), TrackingBytesIO(b"{}")
+            )
+        return Reply({"experiment_id": "9"})
+
+    monkeypatch.setattr(net, "urlopen", urlopen)
+    assert mlflow_bootstrap.ensure_experiment() == "9"
+    assert mlflow_bootstrap.experiment_exists("9") is False
+    assert len(closed) == 2

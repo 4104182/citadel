@@ -228,6 +228,7 @@ def poll_status(token: str, run_id: str, user: str) -> tuple[str | None, str]:
     except urllib.error.HTTPError as exc:
         if exc.code != 401:
             raise
+        exc.close()
     fresh = user_token(user)
     return status_of(fresh, run_id), fresh
 

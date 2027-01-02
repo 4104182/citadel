@@ -46,6 +46,7 @@ def ensure_experiment(base: str = BASE) -> str:
     except urllib.error.HTTPError as exc:
         if exc.code != 404:
             raise
+        exc.close()
     created = _call("/api/2.0/mlflow/experiments/create", {"name": NAME}, base=base)
     return str(created["experiment_id"])
 
@@ -62,6 +63,7 @@ def experiment_exists(experiment_id: str, base: str = BASE) -> bool:
         _call(f"/api/2.0/mlflow/experiments/get?experiment_id={query}", base=base)
     except urllib.error.HTTPError as exc:
         if exc.code == 404:
+            exc.close()
             return False
         raise
     return True
