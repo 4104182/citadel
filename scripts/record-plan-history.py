@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -39,14 +41,39 @@ def _scrub(node: object) -> None:
             _scrub(value)
 
 
+def _write_atomic(path: Path, text: str) -> None:
+    """Write UTF-8 text atomically without following a symlink destination."""
+    if path.is_symlink():
+        raise ValueError(f"refusing to write through symlink: {path}")
+    fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        try:
+            handle = os.fdopen(fd, "w", encoding="utf-8")
+        except BaseException:
+            os.close(fd)
+            raise
+        with handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_name, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
 def main() -> None:
     _, script = asyncio.run(run(nodes=INDEPENDENT))
     assert script.history is not None
     data = json.loads(script.history.to_json(), parse_constant=_reject_json_constant)
     _scrub(data)
     FIXTURE.parent.mkdir(parents=True, exist_ok=True)
-    FIXTURE.write_text(
-        json.dumps(data, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8"
+    _write_atomic(
+        FIXTURE,
+        json.dumps(data, indent=2, sort_keys=True, allow_nan=False) + "\n",
     )
     print(f"recorded {len(data['events'])} events to {FIXTURE}")
 
