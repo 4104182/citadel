@@ -58,7 +58,7 @@ class OpenFgaChecker:
             )
         except Exception as exc:  # noqa: BLE001 - transport errors must not allow
             raise PolicyError(f"openfga check failed: {exc}") from exc
-        return bool(response.allowed)
+        return response.allowed is True
 
 
 def auth_headers() -> dict[str, str]:
