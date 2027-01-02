@@ -151,8 +151,12 @@ def verify_run_token(
         if not isinstance(value, str) or not value.strip():
             raise IdentityError(f"run token carries invalid {field}")
 
-    scopes = claims.get("scopes") or []
-    if not isinstance(scopes, list):
+    raw_scopes = claims.get("scopes")
+    if raw_scopes is None:
+        scopes: list[str] = []
+    elif isinstance(raw_scopes, list) and all(isinstance(s, str) for s in raw_scopes):
+        scopes = raw_scopes
+    else:
         raise IdentityError("run token scopes are malformed")
 
     return RunContext(
@@ -160,7 +164,7 @@ def verify_run_token(
         tenant_id=tenant,
         user_id=claims["sub"],
         agent_id=claims["agent"],
-        scopes=frozenset(str(s) for s in scopes),
+        scopes=frozenset(scopes),
         risk_tier=claims["risk_tier"],
     )
 
