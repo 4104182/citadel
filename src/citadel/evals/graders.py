@@ -238,7 +238,7 @@ def _citations(case: Case) -> Grade:
     minimum = case.expectations.get("min_citations")
 
     problems: list[str] = []
-    if isinstance(minimum, int) and len(citations) < minimum:
+    if isinstance(minimum, int) and not isinstance(minimum, bool) and len(citations) < minimum:
         problems.append(f"only {len(citations)} citations, expected at least {minimum}")
     if any(not citation.strip() for citation in citations):
         problems.append("a citation id is empty")
