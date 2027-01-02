@@ -48,6 +48,7 @@ from citadel.policy.openfga import auth_headers, resolve_store_id
 TupleKey = tuple[str, str, str]
 USAGE: Final = "usage: python -m citadel.policy.drift"
 REQUEST_TIMEOUT_SECONDS: Final = 20
+MAX_OPENFGA_RESPONSE_BYTES: Final = 16_777_216
 
 
 def _reject_json_constant(value: str) -> Any:
@@ -166,7 +167,12 @@ def latest_model(api_url: str, store_id: str) -> dict[str, Any]:
     url = f"{api_url}/stores/{store_id}/authorization-models?page_size=1"
     request = urllib.request.Request(url, headers=auth_headers())
     with open_url(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
-        page: dict[str, Any] = json.loads(response.read(), parse_constant=_reject_json_constant)
+        raw = response.read(MAX_OPENFGA_RESPONSE_BYTES + 1)
+        if len(raw) > MAX_OPENFGA_RESPONSE_BYTES:
+            raise PolicyError(
+                f"openfga response exceeded {MAX_OPENFGA_RESPONSE_BYTES} bytes"
+            )
+        page: dict[str, Any] = json.loads(raw, parse_constant=_reject_json_constant)
     models = page.get("authorization_models") or []
     if not models:
         raise PolicyError("the store holds no authorization model; run `make policy-bootstrap`")
