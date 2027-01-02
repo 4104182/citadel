@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import re
 from collections.abc import Callable, Mapping, Sequence
@@ -417,9 +418,16 @@ def _by_embedding(text: str, table: TierTable, embedder: Embedder) -> _Choice | 
     best = _similarity(text, table, embedder)
     if best is None:
         return None
-    if best.score < table.threshold or best.margin < table.margin:
-        reason = "ambiguous" if best.score < table.threshold else "close call"
-        return _safe(COMPLEXITY, reason, score=best.score)
+    if (
+        not math.isfinite(best.score)
+        or not math.isfinite(best.margin)
+        or best.score < table.threshold
+        or best.margin < table.margin
+    ):
+        score_weak = not math.isfinite(best.score) or best.score < table.threshold
+        reason = "ambiguous" if score_weak else "close call"
+        safe_score = best.score if math.isfinite(best.score) else 0.0
+        return _safe(COMPLEXITY, reason, score=safe_score)
     if best.tier != table.safe and table.is_complex(text):
         return _safe(COMPLEXITY, "complex", score=best.score)
     return _Choice(
