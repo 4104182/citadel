@@ -14,6 +14,7 @@ until a dimension has kappa above the substantial band it stays report-only.
 from __future__ import annotations
 
 import json
+import math
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -76,6 +77,8 @@ BANDS: tuple[tuple[float, str, bool], ...] = (
 
 def band(kappa: float) -> tuple[str, bool]:
     """(label, may_gate) for a kappa value, per the protocol's table."""
+    if isinstance(kappa, bool) or not math.isfinite(kappa):
+        raise ValueError(f"kappa must be a finite number, got {kappa!r}")
     for floor, label, gates in BANDS:
         if kappa >= floor:
             return label, gates
