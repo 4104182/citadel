@@ -331,7 +331,15 @@ def _entry(row: tuple[Any, ...]) -> CacheEntry:
 def _vector(raw: object) -> tuple[float, ...] | None:
     if not isinstance(raw, list) or not raw:
         return None
-    return tuple(float(value) for value in raw)
+    values: list[float] = []
+    for value in raw:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return None
+        number = float(value)
+        if not math.isfinite(number):
+            return None
+        values.append(number)
+    return tuple(values)
 
 
 @dataclass
@@ -449,7 +457,7 @@ class AnswerCache:
             return None
         if not vectors or not vectors[0]:
             return None
-        return tuple(float(value) for value in vectors[0])
+        return _vector(list(vectors[0]))
 
 
 def _serves(entry: CacheEntry, key: CacheKey) -> bool:
