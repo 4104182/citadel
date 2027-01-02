@@ -72,6 +72,13 @@ def assemble(sources: Iterable[ToolSource]) -> dict[str, ToolOffer]:
         except SourceUnavailable:
             continue
         for offer in discovered:
+            if (
+                not isinstance(offer.name, str)
+                or not offer.name.strip()
+                or not isinstance(offer.tool, str)
+                or not offer.tool.strip()
+            ):
+                raise SourceRefused("tool offer must carry non-blank name and tool")
             if offer.name in offers:
                 raise SourceConflict(f"{offer.name} is advertised by more than one source")
             offers[offer.name] = offer
