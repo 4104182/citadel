@@ -23,7 +23,7 @@ _FLAG_WITH_VALUE = re.compile(r"^(?P<flag>--?[A-Za-z0-9-]+)=(?P<value>.*)$")
 # The one comparison a command may carry: `gh search repos --stars >1000`. It is
 # permitted only as the value of --stars and only as comparator plus digits, so
 # `<` and `>` stay refused everywhere else (no redirection, no second command).
-_NUMERIC_FILTER = re.compile(r"^[<>]=?\d{1,9}$")
+_NUMERIC_FILTER = re.compile(r"^[<>]=?\d{1,9}\Z")
 # The compare endpoint names a git range, and the range separator is `...`.
 # That `..` is syntax, not a filesystem escape, so it is allowed only in a token
 # that has the fixed compare shape - one `repos/<owner>/<repo>/compare/` prefix
@@ -38,7 +38,7 @@ _REF = re.compile(r"^[A-Za-z0-9_.:/-]+$")
 # value still may not travel, hide a metacharacter, or look like anything other
 # than the file the operator writes.
 _SYSTEM_PATH_FLAGS = frozenset({"--body-file"})
-_OPERATOR_PATH = re.compile(r"^/[A-Za-z0-9_./-]+\.txt$")
+_OPERATOR_PATH = re.compile(r"^/[A-Za-z0-9_./-]+\.txt\Z")
 
 
 def _reject_json_constant(value: str) -> Any:
