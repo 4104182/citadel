@@ -63,6 +63,7 @@ DENSE: Final = "dense"
 # A runbook is text. Larger files are a binary the model should not be fed, and
 # a whole-repo tree can contain a lockfile larger than the whole value of the repo.
 MAX_FILE_BYTES: Final = 1_000_000
+MAX_GITHUB_JSON_BYTES: Final = 16_777_216
 FS_PREFIX: Final = "fs:"
 MAX_CHUNK_CHARS: Final = 2_000
 # One upsert per batch keeps a whole repository out of a single request.
@@ -163,8 +164,13 @@ def filesystem(root: Path) -> Iterator[Document]:
 
 def _github_json(request: Request, opener: Callable[..., Any] | None) -> Any:
     with net.open_url(request, timeout=HTTP_TIMEOUT, opener=opener) as response:
+        raw = response.read(MAX_GITHUB_JSON_BYTES + 1)
+        if len(raw) > MAX_GITHUB_JSON_BYTES:
+            raise IngestRefused(
+                f"{request.full_url}: GitHub response exceeded {MAX_GITHUB_JSON_BYTES} bytes"
+            )
         try:
-            return json.loads(response.read(), parse_constant=_reject_json_constant)
+            return json.loads(raw, parse_constant=_reject_json_constant)
         except ValueError as exc:
             raise IngestRefused(f"{request.full_url}: GitHub answered with no JSON") from exc
 
