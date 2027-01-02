@@ -102,7 +102,7 @@ def _host(parts: SplitResult) -> str:
 
 def _port(parts: SplitResult, scheme: str) -> int:
     try:
-        port = parts.port or (443 if scheme == "https" else 80)
+        port = (443 if scheme == "https" else 80) if parts.port is None else parts.port
     except ValueError as exc:
         raise UrlRefused("the URL has an invalid port") from exc
     if port not in ALLOWED_PORTS:
