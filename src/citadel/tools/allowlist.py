@@ -99,6 +99,15 @@ def load_allowlist() -> tuple[AllowedCommand, ...]:
     )
 
 
+def _validate_operator_path(flag: str, flag_value: object) -> None:
+    if (
+        not isinstance(flag_value, str)
+        or not _OPERATOR_PATH.fullmatch(flag_value)
+        or ".." in flag_value
+    ):
+        raise CommandDenied(f"the value of {flag} must be the operator's own file")
+
+
 def _check_operator_path(tokens: Sequence[str], index: int) -> int:
     """Validate the value of a system path flag; return how many tokens it spans.
 
@@ -109,12 +118,7 @@ def _check_operator_path(tokens: Sequence[str], index: int) -> int:
     """
     flag = tokens[index]
     flag_value = tokens[index + 1] if index + 1 < len(tokens) else ""
-    if (
-        not isinstance(flag_value, str)
-        or not _OPERATOR_PATH.fullmatch(flag_value)
-        or ".." in flag_value
-    ):
-        raise CommandDenied(f"the value of {flag} must be the operator's own file")
+    _validate_operator_path(flag, flag_value)
     return 2
 
 
@@ -156,6 +160,10 @@ def _step(tokens: Sequence[str], index: int) -> int:
         raise CommandDenied(f"non-string token at position {index}")
     if token in _SYSTEM_PATH_FLAGS:
         return _check_operator_path(tokens, index)
+    pair = _FLAG_WITH_VALUE.match(token)
+    if pair and pair.group("flag") in _SYSTEM_PATH_FLAGS:
+        _validate_operator_path(pair.group("flag"), pair.group("value"))
+        return 1
     if _is_star_filter(tokens, index):
         return 1
     if _FORBIDDEN.search(token):
