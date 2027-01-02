@@ -11,13 +11,21 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 from typing import Any, Protocol
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.request import Request
 
 from citadel import net
 from citadel.retrieval.errors import RetrievalUnavailable
 
 TIMEOUT: int = 30
+MAX_RESPONSE_BYTES: int = 16 * 1024 * 1024
+
+
+def _read_bounded(stream: Any, limit: int = MAX_RESPONSE_BYTES) -> bytes:
+    data = stream.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError(f"embedding response exceeded {limit} bytes")
+    return data
 
 
 def _reject_json_constant(value: str) -> Any:
@@ -66,14 +74,21 @@ class OmniRouteEmbedder:
         )
         try:
             with net.open_url(request, timeout=self.timeout, opener=self._opener) as response:
-                body = json.loads(response.read(), parse_constant=_reject_json_constant)
+                body = json.loads(_read_bounded(response), parse_constant=_reject_json_constant)
+        except HTTPError as exc:
+            exc.close()
+            raise RetrievalUnavailable(f"embedding endpoint failed: {exc}") from exc
         except (URLError, OSError, ValueError) as exc:
             raise RetrievalUnavailable(f"embedding endpoint failed: {exc}") from exc
         return _vectors(body, expected=len(texts))
 
 
 def _item(item: Any) -> tuple[int, list[float]]:  # noqa: ANN401 - JSON
-    if not isinstance(item, dict) or not isinstance(item.get("index"), int):
+    if (
+        not isinstance(item, dict)
+        or not isinstance(item.get("index"), int)
+        or isinstance(item.get("index"), bool)
+    ):
         raise RetrievalUnavailable("embedding endpoint returned a malformed item")
     vector = item.get("embedding")
     if not isinstance(vector, list) or not vector:
