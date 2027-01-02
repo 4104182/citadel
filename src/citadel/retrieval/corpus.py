@@ -16,6 +16,12 @@ from qdrant_client import models
 FS_PREFIX: Final = "fs:"
 
 
+def _require_non_empty_str(value: Any, label: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{label} must be a non-empty string")
+    return value
+
+
 def stale_sources(indexed: Iterable[str], corpus: Iterable[str]) -> list[str]:
     """Sources in the index that this corpus no longer contains.
 
@@ -28,7 +34,7 @@ def stale_sources(indexed: Iterable[str], corpus: Iterable[str]) -> list[str]:
     would turn a partial run into data loss.
     """
     present = set(corpus)
-    return sorted({uri for uri in indexed if uri.startswith(FS_PREFIX) and uri not in present})
+    return sorted({uri for uri in indexed if isinstance(uri, str) and uri.startswith(FS_PREFIX) and uri not in present})
 
 
 def _chunk_key(payload: Any) -> tuple[str, str] | None:  # noqa: ANN401 - a Qdrant payload
@@ -47,6 +53,7 @@ def indexed_chunks(  # noqa: ANN401 - QdrantClient
     client: Any, collection: str
 ) -> list[tuple[str, str]]:
     """Every `(source_uri, revision)` in the collection, read without vectors."""
+    _require_non_empty_str(collection, "collection")
     seen: set[tuple[str, str]] = set()
     seen_offsets: set[Any] = set()
     offset: Any = None
@@ -89,16 +96,24 @@ def stale_revisions(
     belongs to the run that ingested it.
     """
     return sorted(
-        (uri, rev)
-        for uri, rev in indexed
-        if uri.startswith(FS_PREFIX) and uri in current and current[uri] != rev
+        {
+            (uri, rev)
+            for uri, rev in indexed
+            if isinstance(uri, str)
+            and isinstance(rev, str)
+            and uri.startswith(FS_PREFIX)
+            and uri in current
+            and current[uri] != rev
+        }
     )
 
 
 def prune_sources(client: Any, collection: str, sources: Iterable[str]) -> int:  # noqa: ANN401
     """Delete every chunk of the given sources. Returns the number of sources removed."""
+    _require_non_empty_str(collection, "collection")
+    validated = [_require_non_empty_str(uri, "source_uri") for uri in sources]
     removed = 0
-    for uri in sources:
+    for uri in validated:
         selector = models.Filter(
             must=[models.FieldCondition(key="source_uri", match=models.MatchValue(value=uri))]
         )
@@ -118,8 +133,13 @@ def prune_revisions(
     Returns the number of revisions removed, not chunks: the caller reports documents, as prune
     does, so the two lines read the same way.
     """
+    _require_non_empty_str(collection, "collection")
+    validated = [
+        (_require_non_empty_str(uri, "source_uri"), _require_non_empty_str(rev, "revision"))
+        for uri, rev in revisions
+    ]
     removed = 0
-    for uri, rev in revisions:
+    for uri, rev in validated:
         selector = models.Filter(
             must=[
                 models.FieldCondition(key="source_uri", match=models.MatchValue(value=uri)),
