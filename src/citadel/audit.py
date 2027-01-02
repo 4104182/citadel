@@ -133,9 +133,9 @@ class AuditLedger:
                     if isinstance(payload, dict)
                     else json.loads(payload, parse_constant=_reject_json_constant)
                 )
-            except ValueError:
+                body = canonical(parsed)
+            except (TypeError, ValueError):
                 return False, len(rows)
-            body = canonical(parsed)
             recomputed = event_hash(
                 prev_hash=str(prev_hash),
                 tenant_id=tenant_id,
