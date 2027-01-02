@@ -17,7 +17,9 @@ Run from the repository root (or through `make docs-check`):
 
 from __future__ import annotations
 
+import os
 import re
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -28,6 +30,30 @@ from markdown_it import MarkdownIt
 ROOT = Path(__file__).resolve().parent.parent
 SKIP_PREFIXES = ("http://", "https://", "mailto:", "tel:", "//")
 MD = MarkdownIt("commonmark")
+MAX_DOC_BYTES = 16 * 1024 * 1024
+
+
+def _read_regular_text(path: Path, limit: int = MAX_DOC_BYTES) -> str:
+    """Read bounded UTF-8 text from a regular file without following symlinks or blocking."""
+    flags = (
+        os.O_RDONLY
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_NONBLOCK", 0)
+        | getattr(os, "O_CLOEXEC", 0)
+    )
+    fd = os.open(path, flags)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError(f"path is not a regular file: {path}")
+        handle = os.fdopen(fd, "rb")
+    except BaseException:
+        os.close(fd)
+        raise
+    with handle:
+        raw = handle.read(limit + 1)
+    if len(raw) > limit:
+        raise ValueError(f"file exceeds {limit} bytes: {path}")
+    return raw.decode("utf-8")
 
 
 def display(path: Path) -> str:
@@ -99,7 +125,7 @@ def has_anchor(source: Path, fragment: str, cache: dict[Path, set[str]]) -> bool
     if not source.is_file() or source.suffix.lower() != ".md":
         return True
     if source not in cache:
-        cache[source] = anchors(source.read_text(encoding="utf-8"))
+        cache[source] = anchors(_read_regular_text(source))
     return unquote(fragment).lower() in cache[source]
 
 
@@ -139,7 +165,7 @@ def main() -> int:
         if not path.is_file():
             problems.append(f"{display(path)}: not a file")
             continue
-        for href in links(path.read_text(encoding="utf-8")):
+        for href in links(_read_regular_text(path)):
             problem = check_link(path, href, cache)
             if problem:
                 problems.append(problem)
