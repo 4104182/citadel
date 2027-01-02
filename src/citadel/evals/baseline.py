@@ -155,7 +155,7 @@ def load(path: Path = DEFAULT_BASELINE) -> list[Row]:
         return []
     try:
         raw = json.loads(path.read_text(encoding="utf-8"), parse_constant=_reject_json_constant)
-    except ValueError as exc:
+    except (OSError, ValueError) as exc:
         raise DatasetError(f"{path}: {exc}") from exc
     rows = raw.get("baselines") if isinstance(raw, dict) else None
     if not isinstance(rows, list):
@@ -163,17 +163,40 @@ def load(path: Path = DEFAULT_BASELINE) -> list[Row]:
     return [_row(item, path) for item in rows]
 
 
+def _score(name: object, values: object, source: Path) -> Score:
+    if not isinstance(values, dict):
+        raise DatasetError(f"{source}: score {name!r} must be an object")
+    passed = values.get("passed")
+    total = values.get("total")
+    if (
+        isinstance(passed, bool)
+        or not isinstance(passed, int)
+        or isinstance(total, bool)
+        or not isinstance(total, int)
+        or passed < 0
+        or total < 0
+        or passed > total
+    ):
+        raise DatasetError(
+            f"{source}: score {name!r} must have integer 0 <= passed <= total"
+        )
+    return Score(passed, total, bool(values.get("gating", True)))
+
+
 def _row(raw: object, source: Path) -> Row:
     if not isinstance(raw, dict):
         raise DatasetError(f"{source}: every baseline must be an object")
+    missing = [field for field in ("dataset", "prompts", "model") if field not in raw]
+    if missing:
+        raise DatasetError(f"{source}: baseline is missing {', '.join(missing)}")
     key = Key(
         **{field: str(raw[field]) for field in ("dataset", "prompts", "model")},
         judge=str(raw.get("judge", OFFLINE)),
     )
-    scores = {
-        name: Score(int(values["passed"]), int(values["total"]), bool(values.get("gating", True)))
-        for name, values in dict(raw.get("scores", {})).items()
-    }
+    raw_scores = raw.get("scores", {})
+    if not isinstance(raw_scores, dict):
+        raise DatasetError(f"{source}: baseline scores must be an object")
+    scores = {str(name): _score(name, values, source) for name, values in raw_scores.items()}
     return Row(key=key, scores=scores, recorded=str(raw.get("recorded", "unknown")))
 
 
