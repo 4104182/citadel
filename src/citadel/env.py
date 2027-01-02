@@ -74,4 +74,8 @@ def bearer_header(name: str) -> dict[str, str]:
     send `Bearer ` and turn a missing key into a 401 that reads like a wrong one.
     """
     token = optional_secret(name)
-    return {"Authorization": f"Bearer {token}"} if token else {}
+    if not token:
+        return {}
+    if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in token):
+        raise ValueError(f"bearer token {name!r} contains control characters")
+    return {"Authorization": f"Bearer {token}"}
