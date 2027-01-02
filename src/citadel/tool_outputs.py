@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import gzip
 import hashlib
+import io
 import os
 from dataclasses import dataclass
 from typing import Any, Final
@@ -81,7 +82,11 @@ def fetch(conn: Any, *, digest: str) -> str | None:  # noqa: ANN401 - as above
     row = conn.execute("SELECT body FROM tool_outputs WHERE digest = %s", (digest,)).fetchone()
     if row is None:
         return None
-    return str(gzip.decompress(bytes(row[0])).decode("utf-8"))
+    with gzip.GzipFile(fileobj=io.BytesIO(bytes(row[0]))) as stream:
+        raw = stream.read(MAX_STORED_BYTES + 1)
+    if len(raw) > MAX_STORED_BYTES:
+        raise ValueError(f"stored tool output exceeds {MAX_STORED_BYTES} bytes")
+    return raw.decode("utf-8")
 
 
 def purge(conn: Any, *, days: int | None = None) -> int:  # noqa: ANN401 - as above
