@@ -85,7 +85,7 @@ def _text(value: Any, *, field: str, limit: int, node_id: str) -> str:
 
 def _node_id(raw: Mapping[str, Any], index: int) -> str:
     node_id = raw.get("id")
-    if not isinstance(node_id, str) or not NODE_ID.match(node_id):
+    if not isinstance(node_id, str) or not NODE_ID.fullmatch(node_id):
         raise PlanError(f"node {index} id {node_id!r} is not a lower-case slug")
     return node_id
 
