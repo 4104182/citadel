@@ -12,6 +12,7 @@ import argparse
 import json
 import os
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -54,6 +55,8 @@ def rows_to_events(rows: list[tuple[Any, ...]]) -> list[dict[str, Any]]:
             if isinstance(payload, dict)
             else json.loads(str(payload), parse_constant=_reject_json_constant)
         )
+        if not isinstance(body, dict):
+            raise ValueError(f"audit event {row_id} ({event_type}) payload must be a JSON object")
         event: dict[str, Any] = {**body, "type": event_type}
         if event_type in AUDITED:
             event.setdefault("audit_id", str(row_id))
@@ -91,7 +94,22 @@ def main(argv: list[str] | None = None) -> int:
 
     text = json.dumps(events, indent=2, allow_nan=False)
     if args.out is not None:
-        args.out.write_text(text + "\n")
+        fd, tmp_name = tempfile.mkstemp(dir=args.out.parent, prefix=f".{args.out.name}.")
+        try:
+            try:
+                handle = os.fdopen(fd, "w", encoding="utf-8")
+            except BaseException:
+                os.close(fd)
+                raise
+            with handle:
+                handle.write(text + "\n")
+            os.replace(tmp_name, args.out)
+        except BaseException:
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass
+            raise
     else:
         print(text)
     return 0
