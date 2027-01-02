@@ -43,13 +43,14 @@ def run(
 def _judge_from_env(alias: str, analyzer_url: str) -> Judge:
     from citadel.model import OmniRouteClient
 
+    effective_alias = alias.strip() or "openrouter/deepseek/deepseek-v4.1-flash-1017"
     client = OmniRouteClient(
         base_url=os.environ.get("OMNIROUTE_URL", "http://omniroute:20128/v1"),
         api_key=optional_secret("OMNIROUTE_API_KEY"),
         analyzer_url=analyzer_url,
-        alias=alias or "openrouter/deepseek/deepseek-v4.1-flash-1017",
+        alias=effective_alias,
     )
-    return OmniJudge(client, alias=alias)
+    return OmniJudge(client, alias=effective_alias)
 
 
 def main(argv: list[str] | None = None) -> int:
