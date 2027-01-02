@@ -163,6 +163,8 @@ def parse_plan(reply: str, *, candidates: frozenset[str]) -> Plan:
     """The JSON reply as a plan, or PlanError. Nothing is accepted partially."""
     if not candidates:
         raise PlanError("no candidate specialists were supplied")
+    if not isinstance(reply, str):
+        raise PlanError("the reply is not JSON; nothing before or after the object is accepted")
     try:
         raw = json.loads(reply, parse_constant=_reject_json_constant)
     except ValueError as exc:
@@ -170,10 +172,7 @@ def parse_plan(reply: str, *, candidates: frozenset[str]) -> Plan:
             "the reply is not JSON; nothing before or after the object is accepted"
         ) from exc
     entries = _entries(raw)
-    ids = [
-        _node_id(entry, index) if isinstance(entry, Mapping) else ""
-        for index, entry in enumerate(entries)
-    ]
+    ids = [_entry_id(entry, index) for index, entry in enumerate(entries)]
     if len(set(ids)) != len(ids):
         raise PlanError("a node id repeats an earlier node")
     positions = {node_id: index for index, node_id in enumerate(ids)}
