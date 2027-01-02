@@ -82,6 +82,8 @@ def fetch(conn: Any, *, digest: str) -> str | None:  # noqa: ANN401 - as above
     row = conn.execute("SELECT body FROM tool_outputs WHERE digest = %s", (digest,)).fetchone()
     if row is None:
         return None
+    if isinstance(MAX_STORED_BYTES, bool) or not isinstance(MAX_STORED_BYTES, int) or MAX_STORED_BYTES <= 0:
+        raise ValueError("MAX_STORED_BYTES must be a positive integer")
     with gzip.GzipFile(fileobj=io.BytesIO(bytes(row[0]))) as stream:
         raw = stream.read(MAX_STORED_BYTES + 1)
     if len(raw) > MAX_STORED_BYTES:
