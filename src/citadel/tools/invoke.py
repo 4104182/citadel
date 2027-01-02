@@ -35,7 +35,7 @@ def _resolve(arguments: Mapping[str, Any]) -> dict[str, Any]:
     code path and with the same message.
     """
     service = arguments.get("service")
-    if isinstance(service, str) and _VALUE.match(service):
+    if isinstance(service, str) and _VALUE.fullmatch(service):
         return {**arguments, "service": container_name(service)}
     return dict(arguments)
 
@@ -118,7 +118,7 @@ def _render(name: str, param: Any, value: Any) -> Sequence[str]:
         return _render_text(name, param, value)
     if param.kind == "comparison":
         return _render_comparison(name, param, value)
-    if not _VALUE.match(value):
+    if not _VALUE.fullmatch(value):
         raise CommandDenied(f"argument {name!r} has disallowed characters")
     if param.kind == "flag":
         if param.flag is None:
@@ -141,6 +141,6 @@ def _render_text(name: str, param: Any, value: str) -> list[str]:
 
 
 def _render_comparison(name: str, param: Any, value: str) -> list[str]:
-    if param.flag is None or not _NUMERIC_FILTER.match(value):
+    if param.flag is None or not _NUMERIC_FILTER.fullmatch(value):
         raise CommandDenied(f"argument {name!r} must be a bounded numeric filter")
     return [param.flag, value]
