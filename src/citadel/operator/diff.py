@@ -28,10 +28,10 @@ REVIEWABLE: Final = "open_remediation_pr"
 # cannot ask for JSON, a patch or another representation.
 ACCEPT_DIFF: Final = "Accept: application/vnd.github.diff"
 
-_REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+_REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\Z")
 # A branch name, not a path: no `..` (a range separator inside a ref would
 # confuse the compare path), no leading `-` (a flag), no trailing slash or dot.
-_REF = re.compile(r"^(?!-)(?!.*\.\.)[A-Za-z0-9_.:/-]+$")
+_REF = re.compile(r"^(?!-)(?!.*\.\.)[A-Za-z0-9_.:/-]+\Z")
 # The catalog's own bound for the same branch names; repeated here because this
 # module builds the argv without a catalog entry to read it from.
 _MAX_NAME = 128
