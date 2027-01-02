@@ -217,9 +217,14 @@ def existing_tuples(api_url: str, store_id: str) -> set[tuple[str, str, str]]:
             method="POST",
         )
         with open_url(req, timeout=20) as r:
-            page: dict[str, Any] = _read_json(r)
+            page: Any = _read_json(r)
+        if not isinstance(page, dict):
+            raise PolicyError("openfga read returned something other than an object")
         found |= tuple_keys(page)
-        next_token = page.get("continuation_token") or ""
+        raw_token = page.get("continuation_token")
+        if raw_token is not None and not isinstance(raw_token, str):
+            raise PolicyError("openfga read returned non-string continuation_token")
+        next_token = raw_token or ""
         if not next_token:
             return found
         if next_token == token or next_token in seen_tokens:
