@@ -27,6 +27,10 @@ def object_id(uri: str) -> str:
 
 def uri_of(object_name: str) -> str:
     """The corpus URI an object names, so it can become a `doc:` tag."""
+    if not object_name.startswith(PREFIX):
+        raise ValueError(f"object name must start with {PREFIX!r}")
     encoded = object_name.removeprefix(PREFIX)
+    if not encoded:
+        raise ValueError("document object name has an empty URI")
     padded = encoded + "=" * (-len(encoded) % 4)
     return base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8")
