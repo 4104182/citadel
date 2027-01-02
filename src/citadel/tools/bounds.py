@@ -58,6 +58,8 @@ def bound(text: str, *, limit: int = DEFAULT_OUTPUT_LIMIT) -> Bounded:
     head's budget, and a last pass trims the head if replacement characters
     pushed the encoding back over it.
     """
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 0:
+        raise ValueError(f"limit must be a non-negative int, got {limit!r}")
     raw = text.encode("utf-8", errors="replace")
     full_digest = hashlib.sha256(raw).hexdigest()
     if len(raw) <= limit:
