@@ -158,7 +158,7 @@ def _shape_error(result: AgentResult) -> str | None:
     if not isinstance(result, AgentResult):
         return "agent.result_untyped"
     answer = result.answer
-    if not isinstance(answer, Bounded):
+    if not isinstance(answer, Bounded) or not isinstance(answer.text, str):
         return "agent.answer_untyped"
     text = answer.text
     if len(text.encode("utf-8")) > DEFAULT_EVENT_LIMIT:
@@ -176,7 +176,7 @@ def _claims_error(claims: Claims, context: RunContext) -> str | None:
     claimed, held = TIER_RANK.get(claims.tier), TIER_RANK.get(context.risk_tier)
     if claimed is None or held is None or claimed > held:
         return "agent.tier_widened"
-    if not set(claims.scopes) <= context.scopes:
+    if not isinstance(claims.scopes, (set, frozenset)) or not set(claims.scopes) <= context.scopes:
         return "agent.scope_widened"
     # A connector holds no tool authority: tools come from the catalog and
     # `authorize()`, so even a plausible claim is wider than the empty set.
@@ -189,7 +189,7 @@ def _provenance_ok(provenance: Provenance) -> bool:
     if not isinstance(provenance, Provenance):
         return False
     values = (provenance.connector, provenance.agent, provenance.correlation_id)
-    return all(value.strip() and len(value) <= MAX_FIELD for value in values)
+    return all(isinstance(value, str) and value.strip() and len(value) <= MAX_FIELD for value in values)
 
 
 def _evidence(result: AgentResult) -> dict[str, Any]:
