@@ -114,7 +114,7 @@ def _rule_kind(value: Any, rule_id: str) -> str:
 
 
 def _rule_pattern(value: Any, rule_id: str) -> re.Pattern[str]:
-    if not isinstance(value, str) or not value:
+    if not isinstance(value, str) or not value.strip():
         raise RoutingError(f"routing rule {rule_id} has no pattern")
     try:
         return re.compile(value, re.IGNORECASE)
@@ -168,6 +168,10 @@ def parse_table(
     A half-valid table would route some requests and silently fall back on others,
     which reads as a model failure instead of the deployment fault it is.
     """
+    if not isinstance(raw, Mapping):
+        raise RoutingError("routing table is not an object")
+    if not isinstance(digest, str):
+        raise RoutingError("routing table digest must be a string")
     return RoutingTable(
         version=_version(raw),
         fallback=_fallback(raw, installed_packs=installed_packs),
@@ -207,6 +211,8 @@ def route(task: str, table: RoutingTable) -> Route:
     first candidate, which keeps a topical request anchored on the pack its first
     rule names. With no match the tool-less fallback answers.
     """
+    if not isinstance(task, str):
+        raise TypeError("routing task must be a string")
     matched: list[Rule] = [rule for rule in table.rules if rule.pattern.search(task)]
     if not matched:
         return Route(
