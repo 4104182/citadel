@@ -81,10 +81,27 @@ def mint_run_token(
 ) -> tuple[str, RunContext]:
     if not isinstance(principal.tenant_id, str) or not principal.tenant_id.strip():
         raise IdentityError("cannot mint a run token without a tenant")
+    if not isinstance(principal.user_id, str) or not principal.user_id.strip():
+        raise IdentityError("cannot mint a run token without a user")
+    if not isinstance(agent_id, str) or not agent_id.strip():
+        raise IdentityError("cannot mint a run token without an agent")
+    if not isinstance(risk_tier, str) or not risk_tier.strip():
+        raise IdentityError("cannot mint a run token without a risk tier")
     if isinstance(ttl_seconds, bool) or not isinstance(ttl_seconds, int) or ttl_seconds < 1:
         raise IdentityError("run token ttl_seconds must be a positive integer")
-    if not audiences:
-        raise IdentityError("cannot mint a run token without an audience")
+    if (
+        isinstance(scopes, (str, bytes))
+        or not isinstance(scopes, (set, frozenset, list, tuple))
+        or not all(isinstance(s, str) for s in scopes)
+    ):
+        raise IdentityError("run token scopes must be a collection of strings")
+    if (
+        isinstance(audiences, (str, bytes))
+        or not isinstance(audiences, (set, frozenset, list, tuple))
+        or not audiences
+        or not all(isinstance(a, str) and a.strip() for a in audiences)
+    ):
+        raise IdentityError("cannot mint a run token without valid audiences")
     now = int(time.time())
     context = RunContext(
         run_id=run_id or str(uuid.uuid4()),
@@ -121,6 +138,8 @@ def verify_run_token(
     (issue #305). The claim is a list because one run token is presented to
     several in-stack consumers; it must still name the presenter.
     """
+    if not isinstance(audience, str) or not audience.strip():
+        raise IdentityError("run token verification requires a non-empty audience")
     try:
         claims = jwt.decode(
             token,
