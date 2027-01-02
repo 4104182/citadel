@@ -30,6 +30,7 @@ layer exists to prevent. There is no permissive path.
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import urllib.error
@@ -439,8 +440,10 @@ def _is_metadata_token(candidate: str) -> bool:
     if not separator or not key or " " in candidate:
         return False
     try:
-        float(rendered)
+        parsed = float(rendered)
     except ValueError:
+        return False
+    if not math.isfinite(parsed):
         return False
     return key.replace("_", "").replace(".", "").replace("-", "").isalpha()
 
