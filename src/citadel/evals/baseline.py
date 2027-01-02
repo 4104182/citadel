@@ -86,7 +86,7 @@ def dataset_version(path: Path) -> str:
     except (OSError, ValueError) as exc:
         raise DatasetError(f"{path}: {exc}") from exc
     version = raw.get("dataset_version") if isinstance(raw, dict) else None
-    if not isinstance(version, int):
+    if isinstance(version, bool) or not isinstance(version, int) or version < 1:
         raise DatasetError(f"{path}: no dataset_version, so a baseline cannot be keyed")
     return f"v{version}"
 
