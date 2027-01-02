@@ -9,6 +9,10 @@ set -euo pipefail
 # Read the password from the mounted secret; never put it in argv, which the
 # Docker API exposes through the container's command line.
 export CITADEL_DB_PASSWORD="$(cat "${CITADEL_DB_PASSWORD_FILE:?CITADEL_DB_PASSWORD_FILE must be set}")"
+if [ -z "${CITADEL_DB_PASSWORD//[[:space:]]/}" ]; then
+    echo "CITADEL_DB_PASSWORD must not be empty" >&2
+    exit 1
+fi
 
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<'SQL'
 \getenv pw CITADEL_DB_PASSWORD
