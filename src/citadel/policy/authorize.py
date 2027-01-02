@@ -29,9 +29,31 @@ Outcome = Literal["allow", "requires_approval", "deny"]
 POLICY_USER_PREFIX = "user:"
 
 
+def _is_present_str(value: object) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _is_valid_id(value: object) -> bool:
+    return (
+        isinstance(value, str)
+        and bool(value)
+        and value == value.strip()
+        and ":" not in value
+        and "/" not in value
+        and not any(ord(ch) < 32 or ord(ch) == 127 for ch in value)
+    )
+
+
+def _require_id(value: str, label: str) -> str:
+    if not _is_valid_id(value):
+        raise ValueError(f"invalid {label} for policy object id")
+    return value
+
+
 def tool_object(tenant_id: str, tool: str) -> str:
-    # OpenFGA object ids cannot contain ":": the second colon breaks parsing.
-    return f"tool:{tenant_id}/{tool}"
+    # OpenFGA object ids cannot contain ":" or "/": extra delimiters break parsing
+    # or collide across tenants.
+    return f"tool:{_require_id(tenant_id, 'tenant_id')}/{_require_id(tool, 'tool')}"
 
 
 @dataclass(frozen=True)
@@ -58,7 +80,7 @@ class ApprovalAuthorization:
 
 
 def agent_object(tenant_id: str, agent_id: str) -> str:
-    return f"agent:{tenant_id}/{agent_id}"
+    return f"agent:{_require_id(tenant_id, 'tenant_id')}/{_require_id(agent_id, 'agent_id')}"
 
 
 @dataclass(frozen=True)
@@ -99,14 +121,20 @@ def authorize(
 ) -> Decision:
     tools = catalog if catalog is not None else load_catalog()
 
-    if not request.tenant_id.strip():
+    if not _is_present_str(request.tenant_id):
         return _deny("identity.missing_tenant", "no tenant on the authorisation request")
-    if not request.user_id.strip():
+    if not _is_present_str(request.user_id):
         return _deny("identity.missing_user", "no user on the authorisation request")
-    if not request.run_id.strip():
+    if not _is_present_str(request.run_id):
         return _deny("identity.missing_run", "no run id on the authorisation request")
-    if not request.agent_id.strip():
+    if not _is_present_str(request.agent_id):
         return _deny("identity.missing_agent", "no agent on the authorisation request")
+    if not _is_valid_id(request.tenant_id):
+        return _deny("identity.invalid_id", "tenant_id contains invalid characters")
+    if not _is_valid_id(request.agent_id):
+        return _deny("identity.invalid_id", "agent_id contains invalid characters")
+    if not isinstance(request.tool, str) or not _is_valid_id(request.tool):
+        return _deny("identity.invalid_id", "tool contains invalid characters")
 
     spec = tools.get(request.tool)
     if spec is None:
@@ -198,16 +226,22 @@ def _denial(
 
 def _identity_denial(request: ApprovalAuthorization) -> Decision | None:
     """Every identity the decision needs, or the reason it cannot be made."""
-    if not request.tenant_id.strip():
+    if not _is_present_str(request.tenant_id):
         return _deny("identity.missing_tenant", "no tenant on the approval request")
-    if not request.approving_agent.strip():
+    if not _is_present_str(request.approving_agent):
         return _deny("identity.missing_agent", "no approving agent on the approval request")
-    if not request.origin_agent.strip():
+    if not _is_present_str(request.origin_agent):
         return _deny("identity.missing_agent", "no originating agent on the approval request")
-    if not request.approving_user.strip():
+    if not _is_present_str(request.approving_user):
         return _deny("identity.missing_user", "no approving user on the approval request")
-    if not request.origin_user.strip():
+    if not _is_present_str(request.origin_user):
         return _deny("identity.missing_user", "no originating user on the approval request")
+    if not _is_valid_id(request.tenant_id):
+        return _deny("identity.invalid_id", "tenant_id contains invalid characters")
+    if not _is_valid_id(request.approving_agent):
+        return _deny("identity.invalid_id", "approving_agent contains invalid characters")
+    if not isinstance(request.tool, str) or not _is_valid_id(request.tool):
+        return _deny("identity.invalid_id", "tool contains invalid characters")
     return None
 
 
