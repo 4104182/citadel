@@ -14,13 +14,18 @@ Measured on the live store: `document:fs:runbooks/x.md` is refused with
 from __future__ import annotations
 
 import base64
+import binascii
+import re
 from typing import Final
 
 PREFIX: Final = "document:"
+_BASE64URL_RE: Final = re.compile(r"^[A-Za-z0-9_-]+$")
 
 
 def object_id(uri: str) -> str:
     """The OpenFGA object for one corpus URI."""
+    if not uri or not uri.strip():
+        raise ValueError("uri must be a non-empty string")
     encoded = base64.urlsafe_b64encode(uri.encode("utf-8")).decode("ascii").rstrip("=")
     return f"{PREFIX}{encoded}"
 
@@ -30,5 +35,11 @@ def uri_of(object_name: str) -> str:
     if not object_name.startswith(PREFIX):
         raise ValueError(f"object name must start with {PREFIX!r}: {object_name!r}")
     encoded = object_name.removeprefix(PREFIX)
+    if not _BASE64URL_RE.fullmatch(encoded):
+        raise ValueError(f"object name must carry unpadded base64url: {object_name!r}")
     padded = encoded + "=" * (-len(encoded) % 4)
-    return base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8")
+    try:
+        raw = base64.urlsafe_b64decode(padded.encode("ascii"))
+    except (binascii.Error, UnicodeEncodeError) as exc:
+        raise ValueError(f"object name is not valid base64url: {object_name!r}") from exc
+    return raw.decode("utf-8")
