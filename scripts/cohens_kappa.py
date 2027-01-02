@@ -23,14 +23,42 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import stat
 import sys
 from collections import Counter
 from pathlib import Path
 from typing import Any
 
 
+MAX_INPUT_BYTES = 16 * 1024 * 1024
+
+
 def _reject_json_constant(value: str) -> Any:
     raise ValueError(f"non-finite JSON constant: {value}")
+
+
+def _read_regular_text(path: Path, limit: int = MAX_INPUT_BYTES) -> str:
+    """Read bounded UTF-8 text from a regular file without following symlinks or blocking."""
+    flags = (
+        os.O_RDONLY
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_NONBLOCK", 0)
+        | getattr(os, "O_CLOEXEC", 0)
+    )
+    fd = os.open(path, flags)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError(f"path is not a regular file: {path}")
+        handle = os.fdopen(fd, "rb")
+    except BaseException:
+        os.close(fd)
+        raise
+    with handle:
+        raw = handle.read(limit + 1)
+    if len(raw) > limit:
+        raise ValueError(f"file exceeds {limit} bytes: {path}")
+    return raw.decode("utf-8")
 
 
 def kappa(pairs: list[tuple[object, object]]) -> dict[str, object]:
@@ -81,7 +109,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     payload = json.loads(
-        args.input.read_text(encoding="utf-8"), parse_constant=_reject_json_constant
+        _read_regular_text(args.input), parse_constant=_reject_json_constant
     )
     items = payload["items"]
     if len(items) < 20:
