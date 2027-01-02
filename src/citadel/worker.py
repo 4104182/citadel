@@ -8,6 +8,7 @@ GitHub task. The heartbeat file is kept for the container healthcheck; it means
 from __future__ import annotations
 
 import asyncio
+import math
 import os
 import signal
 import sys
@@ -106,6 +107,28 @@ def _embedder() -> Any:
     )
 
 
+def _positive_int_env(variable: str, default: int) -> int:
+    raw = os.environ.get(variable, "").strip()
+    if not raw:
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        return default
+    return value if value > 0 else default
+
+
+def _unit_float_env(variable: str, default: float) -> float:
+    raw = os.environ.get(variable, "").strip()
+    if not raw:
+        return default
+    try:
+        value = float(raw)
+    except ValueError:
+        return default
+    return value if math.isfinite(value) and 0.0 < value <= 1.0 else default
+
+
 def _answer_cache(dsn: str, embedder: Any) -> Any:
     """The cache the model step reads: Postgres plus the same embedding alias."""
     from citadel.cache import AnswerCache, PostgresCacheStore
@@ -114,8 +137,8 @@ def _answer_cache(dsn: str, embedder: Any) -> Any:
         backend=PostgresCacheStore(dsn),
         embedder=embedder,
         embedding_model=os.environ.get("CITADEL_EMBEDDING_MODEL", ""),
-        ttl_seconds=int(os.environ.get("CITADEL_CACHE_TTL_SECONDS", "3600")),
-        similarity=float(os.environ.get("CITADEL_CACHE_SIMILARITY", "0.95")),
+        ttl_seconds=_positive_int_env("CITADEL_CACHE_TTL_SECONDS", 3600),
+        similarity=_unit_float_env("CITADEL_CACHE_SIMILARITY", 0.95),
     )
 
 
