@@ -84,7 +84,7 @@ def _parts(raw: str) -> SplitResult:
     scheme = parts.scheme.lower()
     if scheme not in ALLOWED_SCHEMES:
         raise UrlRefused(f"scheme {scheme or 'none'!r} is not allowed; only http and https are")
-    if parts.username or parts.password:
+    if "@" in parts.netloc or parts.username is not None or parts.password is not None:
         raise UrlRefused("credentials in a URL are not allowed")
     return parts
 
