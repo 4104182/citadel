@@ -113,6 +113,8 @@ def point_id(tenant: str, source_uri: str, rev: str, index: int) -> str:
 
 def _wrap(block: str, limit: int) -> Iterator[str]:
     """One block, cut at whitespace so no piece is longer than the limit."""
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit <= 0:
+        raise ValueError(f"chunk limit must be a positive int, got {limit!r}")
     while len(block) > limit:
         cut = block.rfind(" ", 0, limit)
         cut = cut if cut > 0 else limit
@@ -124,6 +126,8 @@ def _wrap(block: str, limit: int) -> Iterator[str]:
 
 def chunks(text: str, limit: int = MAX_CHUNK_CHARS) -> list[str]:
     """Paragraphs, then hard-wrapped at whitespace so no chunk is unbounded."""
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit <= 0:
+        raise ValueError(f"chunk limit must be a positive int, got {limit!r}")
     return [
         piece
         for block in (candidate.strip() for candidate in re.split(r"\n\s*\n", text))
