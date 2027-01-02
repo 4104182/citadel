@@ -17,7 +17,15 @@ class ScriptedClient:
     """Returns the replies it was given, in order, and refuses to improvise."""
 
     def __init__(self, replies: Sequence[Reply]) -> None:
-        self._replies = list(replies)
+        if isinstance(replies, (str, bytes)) or not isinstance(replies, Sequence):
+            raise TypeError(f"replies must be a sequence of Reply, got {type(replies).__name__}")
+        items = list(replies)
+        for index, item in enumerate(items):
+            if not isinstance(item, Reply):
+                raise TypeError(
+                    f"replies[{index}] must be a Reply, got {type(item).__name__}"
+                )
+        self._replies = items
         self.calls = 0
 
     def complete(
