@@ -45,9 +45,14 @@ def require_run_token(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="run token required"
         )
+    token = authorization.removeprefix("Bearer ").strip()
+    if not token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="run token required"
+        )
     try:
         return verify_run_token(
-            authorization.removeprefix("Bearer ").strip(),
+            token,
             _verification_key(),
             audience=audience,
         )
