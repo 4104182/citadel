@@ -37,10 +37,18 @@ BASE = "http://127.0.0.1:5000"
 SECRET_NAME = "omniroute"
 DEFINITION_NAME = "omniroute-fast"
 ENDPOINT_NAME = "omniroute"
+MAX_RESPONSE_BYTES = 1024 * 1024
 
 
 def _reject_json_constant(value: str) -> Any:
     raise ValueError(f"non-finite JSON constant: {value}")
+
+
+def _read_bounded(stream: Any, limit: int = MAX_RESPONSE_BYTES) -> bytes:
+    data = stream.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError(f"response body exceeds {limit} bytes")
+    return data
 
 
 def open_request(request: urllib.request.Request) -> bytes:
@@ -50,7 +58,7 @@ def open_request(request: urllib.request.Request) -> bytes:
     # literal in this file. Nothing here accepts a host, a scheme or a file path.
     # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
     with urllib.request.urlopen(request, timeout=60) as response:
-        return response.read()
+        return _read_bounded(response)
 
 
 def post(path: str, body: dict[str, Any] | None = None, *, method: str = "POST") -> tuple[int, Any]:
@@ -62,7 +70,13 @@ def post(path: str, body: dict[str, Any] | None = None, *, method: str = "POST")
     try:
         return 200, json.loads(open_request(request) or b"{}", parse_constant=_reject_json_constant)
     except urllib.error.HTTPError as exc:
-        raw = exc.read().decode(errors="replace")
+        try:
+            raw = _read_bounded(exc).decode(errors="replace")
+        finally:
+            try:
+                exc.close()
+            except Exception:
+                pass
         try:
             return exc.code, json.loads(raw, parse_constant=_reject_json_constant)
         except ValueError:
