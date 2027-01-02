@@ -19,6 +19,14 @@ from citadel import net
 from citadel.retrieval.errors import RetrievalUnavailable
 
 TIMEOUT: int = 30
+MAX_RESPONSE_BYTES: int = 8_388_608
+
+
+def _read_body(response: Any, limit: int = MAX_RESPONSE_BYTES) -> bytes:
+    raw = response.read(limit + 1)
+    if len(raw) > limit:
+        raise RetrievalUnavailable(f"reranker response exceeded {limit} bytes")
+    return raw
 
 
 def _reject_json_constant(value: str) -> Any:
@@ -54,7 +62,7 @@ class TeiReranker:
         )
         try:
             with net.open_url(request, timeout=self.timeout, opener=self._opener) as response:
-                body = json.loads(response.read(), parse_constant=_reject_json_constant)
+                body = json.loads(_read_body(response), parse_constant=_reject_json_constant)
         except (URLError, OSError, ValueError) as exc:
             raise RetrievalUnavailable(f"reranker failed: {exc}") from exc
         return _scores(body, count=len(texts), top_n=top_n)
