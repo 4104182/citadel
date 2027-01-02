@@ -22,7 +22,7 @@ from typing import Any, Final
 from citadel.contracts import MAX_PLAN_NODES
 
 NODE_FIELDS: Final = frozenset({"id", "agent", "task", "depends_on", "when"})
-NODE_ID: Final = re.compile(r"^[a-z0-9][a-z0-9-]{0,23}$")
+NODE_ID: Final = re.compile(r"^[a-z0-9][a-z0-9-]{0,23}\Z")
 MAX_TASK_CHARS: Final = 2_000
 MAX_WHEN_CHARS: Final = 200
 # Two levels: a node and its dependants. Deeper plans are refused rather than
