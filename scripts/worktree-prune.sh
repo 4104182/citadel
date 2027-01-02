@@ -22,12 +22,26 @@ while [ "$#" -gt 0 ]; do
   case "$1" in
     --dry-run) dry_run=1; shift ;;
     --no-fetch) do_fetch=0; shift ;;
-    --min-age) min_age="${2:-15}"; shift 2 ;;
+    --min-age)
+      if [ "$#" -lt 2 ]; then
+        echo "--min-age requires a non-negative integer value" >&2
+        exit 2
+      fi
+      min_age="$2"
+      shift 2
+      ;;
     --min-age=*) min_age="${1#*=}"; shift ;;
     -h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
+
+case "$min_age" in
+  ''|*[!0-9]*)
+    echo "invalid --min-age: $min_age (expected a non-negative integer)" >&2
+    exit 2
+    ;;
+esac
 
 repo=$(git rev-parse --show-toplevel)
 cd "$repo"
