@@ -48,9 +48,10 @@ def indexed_chunks(  # noqa: ANN401 - QdrantClient
 ) -> list[tuple[str, str]]:
     """Every `(source_uri, revision)` in the collection, read without vectors."""
     seen: set[tuple[str, str]] = set()
+    seen_offsets: set[Any] = set()
     offset: Any = None
     while True:
-        points, offset = client.scroll(
+        points, next_offset = client.scroll(
             collection_name=collection,
             limit=256,
             offset=offset,
@@ -61,8 +62,12 @@ def indexed_chunks(  # noqa: ANN401 - QdrantClient
             key = _chunk_key(point.payload)
             if key is not None:
                 seen.add(key)
-        if offset is None:
+        if next_offset is None:
             return sorted(seen)
+        if next_offset == offset or next_offset in seen_offsets:
+            raise RuntimeError(f"qdrant scroll returned repeated offset {next_offset!r}")
+        seen_offsets.add(next_offset)
+        offset = next_offset
 
 
 def indexed_sources(client: Any, collection: str) -> list[str]:  # noqa: ANN401 - QdrantClient
