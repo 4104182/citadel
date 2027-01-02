@@ -143,6 +143,10 @@ def calibrate_threshold(positive: Sequence[float], negative: Sequence[float]) ->
     """
     if not positive or not negative:
         raise ValueError("calibration needs both positive and negative pairs")
+    if not all(math.isfinite(score) for score in positive) or not all(
+        math.isfinite(score) for score in negative
+    ):
+        raise ValueError("calibration similarities must be finite numbers")
     lowest_positive = min(positive)
     highest_negative = max(negative)
     if lowest_positive <= highest_negative:
