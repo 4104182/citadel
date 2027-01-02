@@ -6,6 +6,28 @@ set -eu
 : "${RUNNER_REPO_URL:?RUNNER_REPO_URL must be set}"
 : "${RUNNER_TOKEN:?RUNNER_TOKEN must be set}"
 
+case "$RUNNER_REPO_URL" in
+  https://*)
+    case "$RUNNER_REPO_URL" in
+      *[[:space:]]*)
+        echo "RUNNER_REPO_URL must not contain whitespace" >&2
+        exit 1
+        ;;
+    esac
+    ;;
+  *)
+    echo "RUNNER_REPO_URL must be an https:// URL" >&2
+    exit 1
+    ;;
+esac
+
+case "$RUNNER_TOKEN" in
+  ""|null|*[[:space:]]*)
+    echo "RUNNER_TOKEN must be a non-empty token without whitespace" >&2
+    exit 1
+    ;;
+esac
+
 RUNNER_NAME="${RUNNER_NAME:-citadel-wsl-1}"
 RUNNER_LABELS="${RUNNER_LABELS:-citadel-ci}"
 RUNNER_WORKDIR="${RUNNER_WORKDIR:-/_work}"
