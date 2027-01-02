@@ -204,6 +204,7 @@ def new_tuples(
 def existing_tuples(api_url: str, store_id: str) -> set[tuple[str, str, str]]:
     """Every tuple in the store, following the continuation token."""
     found: set[tuple[str, str, str]] = set()
+    seen_tokens: set[str] = set()
     token = ""
     while True:
         body: dict[str, Any] = {"page_size": 100}
@@ -218,9 +219,13 @@ def existing_tuples(api_url: str, store_id: str) -> set[tuple[str, str, str]]:
         with open_url(req, timeout=20) as r:
             page: dict[str, Any] = _read_json(r)
         found |= tuple_keys(page)
-        token = page.get("continuation_token") or ""
-        if not token:
+        next_token = page.get("continuation_token") or ""
+        if not next_token:
             return found
+        if next_token == token or next_token in seen_tokens:
+            raise PolicyError(f"openfga read repeated continuation_token {next_token!r}")
+        seen_tokens.add(next_token)
+        token = next_token
 
 
 def main() -> int:
