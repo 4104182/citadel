@@ -1180,15 +1180,20 @@ def _gate_decision(reply: str) -> tuple[str, str]:
     """`run` or `skip` and a reason, or a skip: an unreadable gate never runs a node."""
     try:
         raw = json.loads(reply, parse_constant=_reject_json_constant)
-    except ValueError:
+    except (TypeError, ValueError):
         return "skip", "the gate reply was not JSON, so the node was not run"
     if not isinstance(raw, dict) or set(raw) != {"decision", "reason"}:
         return "skip", "the gate reply was not a decision with a reason"
     decision = raw.get("decision")
     reason = raw.get("reason")
-    if decision not in {"run", "skip"} or not isinstance(reason, str) or not reason.strip():
+    if (
+        not isinstance(decision, str)
+        or decision not in {"run", "skip"}
+        or not isinstance(reason, str)
+        or not reason.strip()
+    ):
         return "skip", "the gate reply did not carry run/skip and a reason"
-    return str(decision), reason.strip()
+    return decision, reason.strip()
 
 
 def _synthesis_body(request: SynthesisRequest) -> str:
