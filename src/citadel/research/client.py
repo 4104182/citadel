@@ -110,7 +110,7 @@ def _fetcher_payload(url: str, base_url: str, opener: Opener | None) -> object:
         with open_url(request, timeout=FETCH_TIMEOUT, opener=opener) as response:
             return json.loads(_read(response), parse_constant=_reject_json_constant)
     except urllib.error.HTTPError as exc:
-        detail = _detail(exc.read())
+        detail = _detail(_read(exc))
         if exc.code in (400, 422):
             raise ResearchRefused(detail or "the fetcher refused the target") from exc
         raise ResearchError(f"the fetcher failed: HTTP {exc.code} {detail}".strip()) from exc
