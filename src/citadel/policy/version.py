@@ -39,6 +39,7 @@ from functools import lru_cache
 from importlib import resources
 from pathlib import Path
 from typing import Any, Final
+from urllib.parse import quote
 from urllib.request import Request
 
 from citadel.env import bearer_header
@@ -140,7 +141,10 @@ def authorization_model_id(*, opener: Any = None) -> str:
 
 def _fetch_authorization_model_id(api_url: str, store_name: str, opener: Any) -> str:
     store_id = _store_id(api_url, store_name, opener)
-    page = _get_json(f"{api_url}/stores/{store_id}/authorization-models?page_size=1", opener)
+    encoded_store_id = quote(store_id, safe="")
+    page = _get_json(
+        f"{api_url}/stores/{encoded_store_id}/authorization-models?page_size=1", opener
+    )
     models = page.get("authorization_models")
     first = models[0] if isinstance(models, list) and models else None
     model_id = first.get("id") if isinstance(first, dict) else None
