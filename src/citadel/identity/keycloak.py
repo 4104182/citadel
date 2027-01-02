@@ -53,6 +53,8 @@ class KeycloakVerifier:
         names = roles.get("roles") if isinstance(roles, dict) else None
         if not isinstance(names, list):
             names = []
+        if any(not isinstance(r, str) or not r.strip() for r in names):
+            raise IdentityError("token carries invalid realm_access.roles entry")
 
         subject = claims["sub"]
         if not isinstance(subject, str) or not subject.strip():
@@ -61,5 +63,5 @@ class KeycloakVerifier:
         return Principal(
             user_id=subject,
             tenant_id=tenant,
-            roles=frozenset(str(r) for r in names),
+            roles=frozenset(names),
         )
