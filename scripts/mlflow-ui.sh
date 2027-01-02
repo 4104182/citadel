@@ -49,7 +49,15 @@ answering() {
   curl -fsS -o /dev/null --max-time 3 "http://127.0.0.1:${PORT}/health"
 }
 
+validate_port() {
+  if ! [[ "$PORT" =~ ^[0-9]+$ ]] || [ "$PORT" -lt 1 ] || [ "$PORT" -gt 65535 ]; then
+    echo "invalid PORT: ${PORT} (expected integer 1..65535)" >&2
+    exit 2
+  fi
+}
+
 status() {
+  validate_port
   if running; then
     echo "sidecar: up   (127.0.0.1:${PORT} -> ${UPSTREAM})"
   else
@@ -67,13 +75,33 @@ import json
 import sys
 import urllib.request
 
+MAX_RESPONSE_BYTES = 1024 * 1024
+
+
+def _reject_json_constant(value):
+    raise ValueError(f"non-finite JSON constant: {value}")
+
+
 url = f"http://127.0.0.1:{sys.argv[1]}/api/2.0/mlflow/experiments/search?max_results=5"
 try:
     with urllib.request.urlopen(url, timeout=5) as response:
-        experiments = json.load(response).get("experiments", [])
+        raw = response.read(MAX_RESPONSE_BYTES + 1)
+    if len(raw) > MAX_RESPONSE_BYTES:
+        sys.exit(1)
+    payload = json.loads(raw, parse_constant=_reject_json_constant)
 except (OSError, ValueError):
     sys.exit(1)
-print("experiments:", [experiment["name"] for experiment in experiments])
+if not isinstance(payload, dict):
+    sys.exit(1)
+experiments = payload.get("experiments", [])
+if not isinstance(experiments, list):
+    sys.exit(1)
+names = [
+    experiment["name"]
+    for experiment in experiments
+    if isinstance(experiment, dict) and isinstance(experiment.get("name"), str)
+]
+print("experiments:", names)
 PY
   else
     echo "mlflow:  not answering"
@@ -81,6 +109,7 @@ PY
 }
 
 turn_on() {
+  validate_port
   if ! docker network inspect "$NETWORK" >/dev/null 2>&1; then
     echo "no '${NETWORK}' network: is the stack up? (make up)" >&2
     exit 1
