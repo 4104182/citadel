@@ -52,11 +52,11 @@ FETCHER_URL = os.environ.get("CITADEL_FETCHER_URL", "http://fetcher:8040")
 EVENT_OUTPUT_LIMIT = int(os.environ.get("CITADEL_EVENT_OUTPUT_MAX_BYTES", DEFAULT_EVENT_LIMIT))
 
 
-@dataclass(frozen=True)
 def _reject_json_constant(value: str) -> Any:
     raise ValueError(f"non-finite JSON constant: {value}")
 
 
+@dataclass(frozen=True)
 class Bounded:
     """What the record carries, and what the cap pushed out of it."""
 
