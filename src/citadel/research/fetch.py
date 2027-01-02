@@ -112,6 +112,10 @@ def _decode(body: bytes, content_type: str) -> str:
 
 def extract(body: bytes, content_type: str) -> tuple[str, str]:
     """Return (title, text). A page the extractor cannot read yields no text."""
+    if not isinstance(body, bytes):
+        raise TypeError(f"body must be bytes, got {type(body).__name__}")
+    if not isinstance(content_type, str):
+        raise TypeError(f"content_type must be str, got {type(content_type).__name__}")
     text = _decode(body, content_type)
     if content_type == "text/plain":
         return "", text
@@ -133,21 +137,27 @@ def extract(body: bytes, content_type: str) -> tuple[str, str]:
 def _hop(target: Target, connection: Any, max_bytes: int) -> tuple[str | None, str, bytes, bool]:
     connection.request("GET", target.path, headers=HEADERS)
     response = connection.getresponse()
-    status = response.status
-    content_type = (response.getheader("Content-Type") or "").split(";")[0].strip().lower()
-    if 300 <= status < 400:
-        location = response.getheader("Location")
-        if not location or not location.strip():
-            raise FetchFailed(f"HTTP {status} without Location header", status)
-        return location, content_type, b"", False
-    if not 200 <= status < 300:
-        raise FetchFailed(f"HTTP {status}", status)
-    if content_type not in ALLOWED_TYPES:
-        raise FetchFailed(
-            f"content type {content_type or 'missing'!r} is not on the allowlist", status
-        )
-    body = response.read(max_bytes + 1)
-    return None, content_type, body[:max_bytes], len(body) > max_bytes
+    try:
+        status = response.status
+        content_type = (response.getheader("Content-Type") or "").split(";")[0].strip().lower()
+        if 300 <= status < 400:
+            raw_location = response.getheader("Location")
+            if not raw_location or not raw_location.strip():
+                raise FetchFailed(f"HTTP {status} without Location header", status)
+            location = raw_location.strip()
+            if any(ord(ch) < 32 or ord(ch) == 127 for ch in location):
+                raise FetchFailed(f"HTTP {status} Location contains control characters", status)
+            return location, content_type, b"", False
+        if not 200 <= status < 300:
+            raise FetchFailed(f"HTTP {status}", status)
+        if content_type not in ALLOWED_TYPES:
+            raise FetchFailed(
+                f"content type {content_type or 'missing'!r} is not on the allowlist", status
+            )
+        body = response.read(max_bytes + 1)
+        return None, content_type, body[:max_bytes], len(body) > max_bytes
+    finally:
+        response.close()
 
 
 def _open(
@@ -158,6 +168,8 @@ def _open(
     connect: Connect,
 ) -> tuple[str | None, str, bytes, bool]:
     """One hop. Returns (redirect location, content type, body, truncated)."""
+    if not target.addresses:
+        raise FetchFailed("transport: no resolved addresses")
     last: Exception | None = None
     for address in target.addresses:
         connection: Any = None
