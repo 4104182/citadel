@@ -1,13 +1,16 @@
-"""The CLI's one HTTP call site, so there is one thing to justify.
+"""The CLI's one HTTP call site, routed through citadel.net.open_url.
 
 Every URL the CLI reaches is operator configuration (a base URL from the environment plus a
-fixed path); nothing an attacker or a response controls chooses the host, the scheme or a
-file path.
+fixed path); routing through ``open_url`` enforces the http(s)-only scheme guard and ensures
+any ``HTTPError`` response stream is closed before propagating.
 """
 
 from __future__ import annotations
 
+import urllib.error
 import urllib.request
+
+from citadel.net import open_url
 
 
 def reachable(url: str, timeout: float = 5.0) -> int:
@@ -17,10 +20,12 @@ def reachable(url: str, timeout: float = 5.0) -> int:
     turns "mlflow is up and says OK" into a JSON error.
     """
     request = urllib.request.Request(url, method="GET")
-    # Two scanners police this line and neither reads the other's syntax: Semgrep wants
-    # `nosemgrep` on the line above, Bandit wants `nosec` on the line itself. Both are named,
-    # for the same reason the repo names them everywhere: a bare suppression hides the next
-    # finding too.
-    # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
-    with urllib.request.urlopen(request, timeout=timeout) as response:  # nosec B310
-        return int(response.status)
+    try:
+        with open_url(request, timeout=timeout) as response:
+            return int(response.status)
+    except urllib.error.HTTPError as exc:
+        try:
+            exc.close()
+        except OSError:
+            pass
+        raise
