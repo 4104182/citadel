@@ -19,7 +19,9 @@ Run from the repository root (or through `make docs-check`):
 from __future__ import annotations
 
 import difflib
+import os
 import re
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -31,6 +33,30 @@ ROOT = Path(__file__).resolve().parent.parent
 INDEX = ROOT / "docs" / "README.md"
 SKIP_PREFIXES = ("#", "http://", "https://", "mailto:", "tel:", "//")
 MD = MarkdownIt("commonmark")
+MAX_DOC_BYTES = 16 * 1024 * 1024
+
+
+def _read_regular_text(path: Path, limit: int = MAX_DOC_BYTES) -> str:
+    """Read bounded UTF-8 text from a regular file without following symlinks or blocking."""
+    flags = (
+        os.O_RDONLY
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_NONBLOCK", 0)
+        | getattr(os, "O_CLOEXEC", 0)
+    )
+    fd = os.open(path, flags)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError(f"path is not a regular file: {path}")
+        handle = os.fdopen(fd, "rb")
+    except BaseException:
+        os.close(fd)
+        raise
+    with handle:
+        raw = handle.read(limit + 1)
+    if len(raw) > limit:
+        raise ValueError(f"file exceeds {limit} bytes: {path}")
+    return raw.decode("utf-8")
 
 
 def display(path: Path) -> str:
@@ -137,7 +163,7 @@ def main() -> int:
     direct: set[Path] = set()
     directories: set[Path] = set()
     stale: dict[Path, Path] = {}
-    for href in links(INDEX.read_text(encoding="utf-8")):
+    for href in links(_read_regular_text(INDEX)):
         resolved = resolve(INDEX, href)
         if resolved is None:
             continue
@@ -153,7 +179,7 @@ def main() -> int:
     rows: dict[Path, Path] = {page: INDEX for page in direct}
     for page in sorted(direct):
         if page.suffix == ".md" and is_index_page(page):
-            for href in links(page.read_text(encoding="utf-8")):
+            for href in links(_read_regular_text(page)):
                 child = resolve(page, href)
                 if child is None:
                     continue
