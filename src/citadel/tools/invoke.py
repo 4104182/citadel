@@ -16,9 +16,9 @@ from citadel.policy.catalog import ToolSpec, load_catalog
 from citadel.tools.allowlist import AllowedCommand, CommandDenied, load_allowlist, match
 
 # Conservative: ids, names, paths inside a repo. No spaces, no separators.
-_VALUE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.:@/-]*$")
+_VALUE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.:@/-]*\Z")
 # A bounded numeric filter: `>1000`, `>=1000`, `<500`, or a plain number.
-_NUMERIC_FILTER = re.compile(r"^(>=|<=|>|<)?\d{1,9}$")
+_NUMERIC_FILTER = re.compile(r"^(>=|<=|>|<)?\d{1,9}\Z")
 
 
 def container_name(service: str) -> str:
