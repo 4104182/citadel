@@ -15,7 +15,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
+import stat
 import sys
 from pathlib import Path
 from typing import Any
@@ -24,8 +26,34 @@ ROOT = Path(__file__).parents[1]
 SHEET = ROOT / "docs" / "evals" / "calibration-sheet-v1.md"
 
 
+MAX_ARTIFACT_BYTES = 16 * 1024 * 1024
+
+
 def _reject_json_constant(value: str) -> Any:
     raise ValueError(f"non-finite JSON constant: {value}")
+
+
+def _read_regular_text(path: Path, limit: int = MAX_ARTIFACT_BYTES) -> str:
+    """Read bounded UTF-8 text from a regular file without following symlinks or blocking."""
+    flags = (
+        os.O_RDONLY
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_NONBLOCK", 0)
+        | getattr(os, "O_CLOEXEC", 0)
+    )
+    fd = os.open(path, flags)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError(f"path is not a regular file: {path}")
+        handle = os.fdopen(fd, "rb")
+    except BaseException:
+        os.close(fd)
+        raise
+    with handle:
+        raw = handle.read(limit + 1)
+    if len(raw) > limit:
+        raise ValueError(f"file exceeds {limit} bytes: {path}")
+    return raw.decode("utf-8")
 
 
 def artifact_paths(version: int) -> tuple[Path, Path, Path, Path, Path]:
@@ -92,8 +120,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     sheet_path, key_path, judge_path, human_path, labels_dir = artifact_paths(args.version)
 
-    sheet = parse_sheet(sheet_path.read_text(encoding="utf-8"))
-    key = json.loads(key_path.read_text(encoding="utf-8"), parse_constant=_reject_json_constant)
+    sheet = parse_sheet(_read_regular_text(sheet_path))
+    key = json.loads(_read_regular_text(key_path), parse_constant=_reject_json_constant)
     problems = _complete(sheet)
     if set(sheet) != set(key["items"]):
         problems.append(f"sheet covers {len(sheet)} items, the key covers {len(key['items'])}")
@@ -122,10 +150,12 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     judged: dict[tuple[str, str], int] = {}
-    if judge_path.exists():
-        payload = json.loads(
-            judge_path.read_text(encoding="utf-8"), parse_constant=_reject_json_constant
-        )
+    try:
+        judge_raw = _read_regular_text(judge_path)
+    except FileNotFoundError:
+        judge_raw = None
+    if judge_raw is not None:
+        payload = json.loads(judge_raw, parse_constant=_reject_json_constant)
         judged = {
             (item["id"], item["dimension"]): int(item["score"])
             for item in payload["items"]
