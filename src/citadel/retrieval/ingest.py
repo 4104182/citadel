@@ -31,6 +31,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import sys
 import uuid
 from collections import Counter
@@ -63,6 +64,7 @@ DENSE: Final = "dense"
 # A runbook is text. Larger files are a binary the model should not be fed, and
 # a whole-repo tree can contain a lockfile larger than the whole value of the repo.
 MAX_FILE_BYTES: Final = 1_000_000
+MAX_GITHUB_RESPONSE_BYTES: Final = 16 * 1024 * 1024
 FS_PREFIX: Final = "fs:"
 MAX_CHUNK_CHARS: Final = 2_000
 # One upsert per batch keeps a whole repository out of a single request.
@@ -145,6 +147,32 @@ def sparse(text: str) -> models.SparseVector:
     return models.SparseVector(indices=indices, values=[float(counts[i]) for i in indices])
 
 
+def _read_regular_bytes(path: Path, limit: int = MAX_FILE_BYTES) -> bytes | None:
+    """Open a regular file without following symlinks or blocking, capped at `limit` bytes."""
+    flags = (
+        os.O_RDONLY
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_NONBLOCK", 0)
+        | getattr(os, "O_CLOEXEC", 0)
+    )
+    try:
+        fd = os.open(path, flags)
+    except OSError:
+        return None
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return None
+        handle = os.fdopen(fd, "rb")
+    except BaseException:
+        os.close(fd)
+        raise
+    with handle:
+        raw = handle.read(limit + 1)
+    if len(raw) > limit:
+        return None
+    return raw
+
+
 def filesystem(root: Path) -> Iterator[Document]:
     """Every text file under the configured root, and nothing that resolves out of it."""
     base = root.resolve()
@@ -152,10 +180,11 @@ def filesystem(root: Path) -> Iterator[Document]:
         resolved = path.resolve()
         if not resolved.is_relative_to(base):
             raise IngestRefused(f"{path.name} resolves outside the ingest root")
-        if not path.is_file() or resolved.stat().st_size > MAX_FILE_BYTES:
+        raw = _read_regular_bytes(resolved, MAX_FILE_BYTES)
+        if raw is None:
             continue
         try:
-            text = path.read_text(encoding="utf-8")
+            text = raw.decode("utf-8")
         except UnicodeDecodeError:
             continue  # a binary is not a document; it is not an error either
         yield Document(source_uri=f"fs:{resolved.relative_to(base)}", content=text)
@@ -163,8 +192,13 @@ def filesystem(root: Path) -> Iterator[Document]:
 
 def _github_json(request: Request, opener: Callable[..., Any] | None) -> Any:
     with net.open_url(request, timeout=HTTP_TIMEOUT, opener=opener) as response:
+        raw = response.read(MAX_GITHUB_RESPONSE_BYTES + 1)
+        if len(raw) > MAX_GITHUB_RESPONSE_BYTES:
+            raise IngestRefused(
+                f"{request.full_url}: GitHub response exceeded {MAX_GITHUB_RESPONSE_BYTES} bytes"
+            )
         try:
-            return json.loads(response.read(), parse_constant=_reject_json_constant)
+            return json.loads(raw, parse_constant=_reject_json_constant)
         except ValueError as exc:
             raise IngestRefused(f"{request.full_url}: GitHub answered with no JSON") from exc
 

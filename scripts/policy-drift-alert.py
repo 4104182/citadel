@@ -59,6 +59,7 @@ COMMAND: Final[tuple[str, ...]] = ("bash", "scripts/policy-drift.sh")
 # a host timer, so the verdict travels the other way (see docs/architecture/metrics.md).
 PUSH_DEFAULT: Final = "http://127.0.0.1:19091"
 JOB: Final = "citadel_policy_drift"
+MAX_RESPONSE_BYTES: Final = 64 * 1024
 
 Check = Callable[[], int]
 Notify = Callable[[str, str], None]
@@ -127,9 +128,13 @@ def push(code: int, url: str | None = None) -> None:
             headers={"Content-Type": "text/plain"},
         )
         response = connection.getresponse()
-        response.read()
-        if response.status >= 300:
-            raise OSError(f"pushgateway answered {response.status}")
+        try:
+            response.read(MAX_RESPONSE_BYTES)
+            status = response.status
+        finally:
+            response.close()
+        if status >= 300:
+            raise OSError(f"pushgateway answered {status}")
     finally:
         connection.close()
 
