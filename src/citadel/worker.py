@@ -175,6 +175,8 @@ def _serve_metrics(role: str) -> None:
         port = int(os.environ.get("CITADEL_METRICS_PORT", str(DEFAULT_METRICS_PORT)))
     except ValueError:
         port = DEFAULT_METRICS_PORT
+    if not 1 <= port <= 65535:
+        port = DEFAULT_METRICS_PORT
     try:
         metrics.serve(port)
         print(f"worker {role} metrics on :{port}/metrics", flush=True)
@@ -182,9 +184,31 @@ def _serve_metrics(role: str) -> None:
         print(f"worker {role} metrics unavailable on :{port}: {exc}", file=sys.stderr, flush=True)
 
 
+def _write_heartbeat(path: Path) -> None:
+    fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+    try:
+        try:
+            handle = os.fdopen(fd, "w", encoding="utf-8")
+        except BaseException:
+            os.close(fd)
+            raise
+        with handle:
+            handle.write(str(time.time()))
+        os.replace(tmp_name, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
 def _beat(stop: threading.Event) -> None:
     while not stop.wait(HEARTBEAT_INTERVAL):
-        HEARTBEAT.write_text(str(time.time()))
+        try:
+            _write_heartbeat(HEARTBEAT)
+        except OSError:
+            continue
 
 
 async def serve(role: str) -> None:
@@ -242,7 +266,7 @@ def main() -> int:
 
     stopping = threading.Event()
     threading.Thread(target=_beat, args=(stopping,), daemon=True).start()
-    HEARTBEAT.write_text(str(time.time()))
+    _write_heartbeat(HEARTBEAT)
 
     # A worker has no HTTP server of its own; the registry is exposed on its own port.
     _serve_metrics(role)
