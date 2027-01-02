@@ -84,10 +84,13 @@ def acl_filter(tags: Sequence[str]) -> models.Filter:
     An empty tag set would match nothing in Qdrant anyway, but refusing it keeps
     "no entitlement" from becoming a request whose meaning depends on the server.
     """
-    if not tags:
+    if isinstance(tags, (str, bytes)) or not tags:
         raise QueryRefused("no entitlements, so there is no filter that permits a chunk")
+    tag_list = list(tags)
+    if not all(isinstance(tag, str) and tag.strip() for tag in tag_list):
+        raise QueryRefused("entitlement tags must be non-empty strings")
     return models.Filter(
-        must=[models.FieldCondition(key="acl", match=models.MatchAny(any=list(tags)))]
+        must=[models.FieldCondition(key="acl", match=models.MatchAny(any=tag_list))]
     )
 
 
@@ -101,9 +104,17 @@ def _entitled(request: SearchRequest) -> tuple[str, Entitlements, models.Filter]
 
 def _dense(embedder: Embedder, text: str) -> list[float]:
     vectors = embedder.embed([text])
-    if len(vectors) != 1 or not vectors[0]:
+    if len(vectors) != 1 or not isinstance(vectors[0], list) or not vectors[0]:
         raise RetrievalUnavailable("the embedder returned no vector for the query")
-    return vectors[0]
+    vector = vectors[0]
+    if not all(
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and math.isfinite(value)
+        for value in vector
+    ):
+        raise RetrievalUnavailable("the embedder returned a non-finite query vector")
+    return vector
 
 
 def _payload_text(point: models.ScoredPoint, *, tenant_id: str) -> tuple[str, str, str]:
