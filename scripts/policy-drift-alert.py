@@ -24,6 +24,7 @@ Nothing here writes to the store: the wrapper runs the read-only target.
 from __future__ import annotations
 
 import http.client
+import math
 import os
 import subprocess
 import sys
@@ -59,6 +60,7 @@ COMMAND: Final[tuple[str, ...]] = ("bash", "scripts/policy-drift.sh")
 # a host timer, so the verdict travels the other way (see docs/architecture/metrics.md).
 PUSH_DEFAULT: Final = "http://127.0.0.1:19091"
 JOB: Final = "citadel_policy_drift"
+MAX_RESPONSE_BYTES: Final = 64 * 1024
 
 Check = Callable[[], int]
 Notify = Callable[[str, str], None]
@@ -100,6 +102,10 @@ def payload(code: int, now: float) -> str:
     comparison, and drift and "could not run" are different series so the second
     can never satisfy the first.
     """
+    if isinstance(code, bool) or not isinstance(code, int):
+        raise ValueError(f"exit code must be an int, got {code!r}")
+    if isinstance(now, bool) or not isinstance(now, (int, float)) or not math.isfinite(now):
+        raise ValueError(f"timestamp must be finite, got {now!r}")
     drift = 1 if code == 1 else 0
     failed = 0 if code in (0, 1) else 1
     return (
@@ -127,9 +133,12 @@ def push(code: int, url: str | None = None) -> None:
             headers={"Content-Type": "text/plain"},
         )
         response = connection.getresponse()
-        response.read()
-        if response.status >= 300:
-            raise OSError(f"pushgateway answered {response.status}")
+        try:
+            response.read(MAX_RESPONSE_BYTES)
+            if response.status >= 300:
+                raise OSError(f"pushgateway answered {response.status}")
+        finally:
+            response.close()
     finally:
         connection.close()
 
@@ -146,7 +155,7 @@ def main(
     code = runner()
     try:
         publish(code)
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, http.client.HTTPException) as exc:
         # Telemetry is not a control (ADR-015): a pushgateway that is down must not
         # turn a clean check into a failure, nor a drift into silence - the journal
         # line and the unit state still carry the verdict.
