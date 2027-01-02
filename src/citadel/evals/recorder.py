@@ -12,6 +12,7 @@ import argparse
 import json
 import os
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -71,6 +72,30 @@ def export_run(*, dsn: str, tenant_id: str, run_id: str) -> list[dict[str, Any]]
     return rows_to_events(rows)
 
 
+def _write_atomic(path: Path, text: str) -> None:
+    """Write UTF-8 text atomically without following a symlink destination."""
+    if path.is_symlink():
+        raise ValueError(f"refusing to write through symlink: {path}")
+    fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        try:
+            handle = os.fdopen(fd, "w", encoding="utf-8")
+        except BaseException:
+            os.close(fd)
+            raise
+        with handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_name, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Export a recorded run as a trajectory")
     parser.add_argument("--tenant", required=True)
@@ -91,7 +116,7 @@ def main(argv: list[str] | None = None) -> int:
 
     text = json.dumps(events, indent=2, allow_nan=False)
     if args.out is not None:
-        args.out.write_text(text + "\n")
+        _write_atomic(args.out, text + "\n")
     else:
         print(text)
     return 0
