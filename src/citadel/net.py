@@ -26,9 +26,12 @@ class UnsafeUrl(ValueError):
 
 def open_url(request: Request, *, timeout: float, opener: Any = None) -> Any:
     """Open an http(s) URL. Any other scheme raises before a connection."""
-    scheme = urllib.parse.urlsplit(request.full_url).scheme.lower()
+    parsed = urllib.parse.urlsplit(request.full_url)
+    scheme = parsed.scheme.lower()
     if scheme not in SAFE_SCHEMES:
         raise UnsafeUrl(f"refusing {scheme or 'schemeless'!r} URL: only http and https are allowed")
+    if not parsed.hostname:
+        raise UnsafeUrl("refusing URL without host")
     # The scheme check above is the control; this is the transport it guards.
     transport = opener or urlopen
     return transport(request, timeout=timeout)
