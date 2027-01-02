@@ -9,6 +9,7 @@ what the schema promises.
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Sequence
 from typing import Any, Protocol
 from urllib.error import URLError
@@ -72,6 +73,8 @@ def _scores(body: Any, *, count: int, top_n: int) -> list[tuple[int, float]]:  #
             not isinstance(index, int)
             or isinstance(index, bool)
             or not isinstance(score, (int, float))
+            or isinstance(score, bool)
+            or not math.isfinite(score)
         ):
             raise RetrievalUnavailable("reranker returned an item without index and score")
         if not 0 <= index < count or index in seen:
