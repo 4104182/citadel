@@ -73,7 +73,8 @@ class OmniRouteEmbedder:
 
 
 def _item(item: Any) -> tuple[int, list[float]]:  # noqa: ANN401 - JSON
-    if not isinstance(item, dict) or not isinstance(item.get("index"), int):
+    index = item.get("index") if isinstance(item, dict) else None
+    if not isinstance(index, int) or isinstance(index, bool):
         raise RetrievalUnavailable("embedding endpoint returned a malformed item")
     vector = item.get("embedding")
     if not isinstance(vector, list) or not vector:
