@@ -15,6 +15,7 @@ alone, so "cost us nothing" and "we do not know" cannot become the same number.
 from __future__ import annotations
 
 import hmac
+import math
 import threading
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -148,7 +149,13 @@ def model_usage(
     """Tokens and cost from one successful model reply."""
     MODEL_TOKENS.labels(kind="prompt").inc(max(prompt_tokens, 0))
     MODEL_TOKENS.labels(kind="completion").inc(max(completion_tokens, 0))
-    if cost_usd is None or cost_source != "reported":
+    if (
+        cost_usd is None
+        or isinstance(cost_usd, bool)
+        or not isinstance(cost_usd, (int, float))
+        or not math.isfinite(cost_usd)
+        or cost_source != "reported"
+    ):
         MODEL_COST_UNREPORTED.inc()
         return
     MODEL_COST_REPORTED.inc()
@@ -183,6 +190,12 @@ def eval_sample(result: str) -> None:
 
 
 def approval_decision(decision: str, seconds: float) -> None:
+    if (
+        isinstance(seconds, bool)
+        or not isinstance(seconds, (int, float))
+        or not math.isfinite(seconds)
+    ):
+        return
     APPROVAL_WAIT.labels(decision=_label(decision, APPROVAL_DECISIONS)).observe(max(seconds, 0.0))
 
 
