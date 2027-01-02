@@ -68,17 +68,20 @@ def _search_payload(query: str, base_url: str, opener: Opener | None) -> object:
 
 
 def _render_search(results: list[Any], limit: int) -> str:
+    if isinstance(limit, bool) or not isinstance(limit, int):
+        raise ValueError("limit must be an integer")
+    cap = max(1, min(limit, 10))
     lines: list[str] = []
     for item in results:
         if not isinstance(item, Mapping):
             continue
         url = str(item.get("url", ""))
-        if not url.startswith(("http://", "https://")):
+        if not url.startswith(("http://", "https://")) or "\n" in url or "\r" in url:
             continue
-        title = str(item.get("title", ""))[:200].strip()
+        title = " ".join(str(item.get("title", "")).split())[:200]
         snippet = " ".join(str(item.get("content", "")).split())[:300]
         lines.append(f"[{len(lines) + 1}] {title}\n{url}\n{snippet}")
-        if len(lines) >= max(1, min(limit, 10)):
+        if len(lines) >= cap:
             break
     return "\n\n".join(lines) if lines else "no results"
 
@@ -91,6 +94,10 @@ def search_web(
     opener: Opener | None = None,
 ) -> str:
     """Search SearXNG and return a bounded, human-readable result list."""
+    if not isinstance(query, str) or not query.strip():
+        raise ResearchError("search query must be a non-empty string")
+    if not isinstance(base_url, str) or not base_url.strip():
+        raise ResearchError("search base_url must be a non-empty string")
     payload = _search_payload(query, base_url, opener)
     results = payload.get("results") if isinstance(payload, Mapping) else None
     if not isinstance(results, list):
@@ -125,6 +132,10 @@ def fetch_page(
     opener: Opener | None = None,
 ) -> dict[str, Any]:
     """Ask the fetcher for one page. A refused target is a denial, not a retry."""
+    if not isinstance(url, str) or not url.strip():
+        raise ResearchError("fetch url must be a non-empty string")
+    if not isinstance(base_url, str) or not base_url.strip():
+        raise ResearchError("fetcher base_url must be a non-empty string")
     payload = _fetcher_payload(url, base_url, opener)
     if not isinstance(payload, dict):
         raise ResearchError("the fetcher returned no object")
