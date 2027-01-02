@@ -68,9 +68,18 @@ keep_or_generate qdrant_read_only_key QDRANT_READ_ONLY_API_KEY
 # OpenFGA's image is distroless, so the server cannot export the key from a file
 # at start-up; it reads /etc/openfga/config.yaml instead. Derived from the token
 # above rather than stored twice: one value to rotate.
+openfga_token=$(cat "$dir/openfga_api_token")
+case "$openfga_token" in
+    *$'\n'*|*$'\r'*)
+        echo "openfga_api_token must not contain newline or carriage return characters" >&2
+        exit 1
+        ;;
+esac
+openfga_token=${openfga_token//\\/\\\\}
+openfga_token=${openfga_token//\"/\\\"}
 {
     printf 'authn:\n  method: preshared\n  preshared:\n    keys:\n'
-    printf '      - "%s"\n' "$(cat "$dir/openfga_api_token")"
+    printf '      - "%s"\n' "$openfga_token"
 } > "$dir/openfga_config"
 chmod 0644 "$dir/openfga_config"
 
