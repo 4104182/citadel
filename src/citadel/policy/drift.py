@@ -50,11 +50,11 @@ USAGE: Final = "usage: python -m citadel.policy.drift"
 REQUEST_TIMEOUT_SECONDS: Final = 20
 
 
-@dataclass(frozen=True)
 def _reject_json_constant(value: str) -> Any:
     raise ValueError(f"non-finite JSON constant: {value}")
 
 
+@dataclass(frozen=True)
 class TupleDrift:
     """What the store lacks, and what it holds beyond the versioned set."""
 
