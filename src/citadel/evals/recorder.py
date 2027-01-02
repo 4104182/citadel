@@ -45,6 +45,8 @@ def _reject_json_constant(value: str) -> Any:
 def rows_to_events(rows: list[tuple[Any, ...]]) -> list[dict[str, Any]]:
     events: list[dict[str, Any]] = []
     for row in rows:
+        if len(row) < 3:
+            raise ValueError("audit event row must contain id, event_type, and payload")
         row_id, event_type, payload = row[0], str(row[1]), row[2]
         if event_type not in EVENT_FIELDS:
             # Audit-only events are not trajectory spans and must not break it.
@@ -54,6 +56,8 @@ def rows_to_events(rows: list[tuple[Any, ...]]) -> list[dict[str, Any]]:
             if isinstance(payload, dict)
             else json.loads(str(payload), parse_constant=_reject_json_constant)
         )
+        if not isinstance(body, dict):
+            raise ValueError(f"audit event payload for {event_type!r} must be a JSON object")
         event: dict[str, Any] = {**body, "type": event_type}
         if event_type in AUDITED:
             event.setdefault("audit_id", str(row_id))
@@ -62,6 +66,10 @@ def rows_to_events(rows: list[tuple[Any, ...]]) -> list[dict[str, Any]]:
 
 
 def export_run(*, dsn: str, tenant_id: str, run_id: str) -> list[dict[str, Any]]:
+    if not isinstance(tenant_id, str) or not tenant_id.strip():
+        raise ValueError("tenant_id must be a non-empty string")
+    if not isinstance(run_id, str) or not run_id.strip():
+        raise ValueError("run_id must be a non-empty string")
     with tenant_connection(dsn, tenant_id) as conn:
         rows = conn.execute(
             "SELECT id, event_type, payload FROM audit_events"
@@ -81,6 +89,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if not args.dsn:
         print("CITADEL_DB_DSN is not set", file=sys.stderr)
+        return 2
+    if not args.tenant.strip() or not args.run.strip():
+        print("--tenant and --run must be non-empty", file=sys.stderr)
         return 2
 
     events = export_run(dsn=args.dsn, tenant_id=args.tenant, run_id=args.run)
