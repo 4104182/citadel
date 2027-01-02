@@ -133,7 +133,7 @@ def _contained_pack(entry: Path, root: Path, agent: str) -> Path:
 
 def load_pack(agent: str, directory: Path | None = None) -> SkillPack:
     """Load one agent's pack, or refuse. Never returns unverified text."""
-    if not AGENT_NAME.fullmatch(agent):
+    if not isinstance(agent, str) or not AGENT_NAME.fullmatch(agent):
         raise SkillPackMissing(f"no skill pack for agent {agent!r}")
     root = (skills_root() if directory is None else directory).resolve()
     folder = _pack_directory(root, agent)
@@ -174,6 +174,8 @@ def write_manifests(root: Path | None = None) -> list[Path]:
             if path.exists()
             else {}
         )
+        if not isinstance(current, dict):
+            raise SkillPackError(f"{path} is not an object")
         manifest = {
             "agent": folder.name,
             "pack": current.get("pack", f"{folder.name}-1.0.0"),
@@ -219,6 +221,11 @@ def _check_manifest(raw: Any, path: Path, agent: str) -> dict[str, Any]:
     files = raw.get("files")
     if not isinstance(files, dict) or INDEX not in files:
         raise SkillPackError(f"{path} does not pin {INDEX}")
+    for name, digest in files.items():
+        if not isinstance(name, str) or not name:
+            raise SkillPackError(f"{path} contains an invalid file key: {name!r}")
+        if not isinstance(digest, str) or not digest:
+            raise SkillPackError(f"{path} has an invalid hash for {name!r}")
     return raw
 
 
@@ -232,7 +239,10 @@ def _verified(folder: Path, name: str, expected: str) -> str:
         raise SkillPackError(f"{name} is pinned but missing from {folder}") from exc
     if expected != f"sha256:{_digest(data)}":
         raise SkillPackError(f"{name} does not match its pinned hash; bump the pack version")
-    return data.decode("utf-8")
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise SkillPackError(f"{name} is not valid UTF-8: {exc}") from exc
 
 
 def _pinned_path(folder: Path, name: str) -> Path:
@@ -243,8 +253,12 @@ def _pinned_path(folder: Path, name: str) -> Path:
     file must stay inside the pack (issue #242) - a link would let the pack
     read content it does not pin, from anywhere the link points.
     """
+    if not isinstance(name, str) or not name:
+        raise SkillPackError(f"manifest name {name!r} names no file inside the pack")
+    if "\\" in name:
+        raise SkillPackError(f"manifest name {name!r} is not a plain relative path")
     relative = PurePosixPath(name)
-    if not name or not relative.parts:
+    if not relative.parts:
         raise SkillPackError(f"manifest name {name!r} names no file inside the pack")
     if relative.is_absolute() or ".." in relative.parts:
         raise SkillPackError(f"manifest name {name!r} is not a plain relative path")
