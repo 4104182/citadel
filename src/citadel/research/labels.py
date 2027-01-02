@@ -67,5 +67,6 @@ def external_flags(text: str) -> list[str]:
 
 def label_untrusted(text: str, *, source: str = "") -> str:
     """Put the label in the text itself, so it cannot be lost in a metadata hop."""
-    where = f" source={source}" if source else ""
+    cleaned_source = re.sub(r"\s+", " ", source).strip()
+    where = f" source={cleaned_source}" if cleaned_source else ""
     return f"{_PREFIX.format(flag=UNTRUSTED)}{where}\n\n{text}"
