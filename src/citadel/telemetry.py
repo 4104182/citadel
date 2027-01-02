@@ -329,7 +329,13 @@ def _payload(payload: Any) -> str | None:  # noqa: ANN401 - a dict or an already
     if mode == "none":
         return None
     if not isinstance(payload, dict):
-        return _as_json(payload)
+        text = _as_json(payload)
+        if mode != "full":
+            return _as_json(_summary_entries("payload", text))
+        gated = _gated_text("payload", text, _text_gate)
+        if gated is None:
+            return _as_json(_summary_entries("payload", text))
+        return gated
     if mode != "full":
         return _as_json(_summarised(payload))
     return _as_json(_gated_fields(payload))
