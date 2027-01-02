@@ -65,13 +65,46 @@ def _parse_required(value: Any) -> bool:
     return value
 
 
+VALID_TIERS = frozenset({"T0", "T1", "T2"})
+VALID_TRANSPORTS = frozenset({"code", "command", "http"})
+VALID_CONTENT_ORIGINS = frozenset({"external", "internal"})
+VALID_PARAM_KINDS = frozenset({"body_file", "code", "comparison", "flag", "positional", "text"})
+
+
+def _parse_enum(value: Any, *, field: str, allowed: frozenset[str]) -> str:
+    if not isinstance(value, str) or value not in allowed:
+        raise ValueError(f"{field} must be one of {sorted(allowed)}, got {value!r}")
+    return value
+
+
 def _param(raw: dict[str, Any]) -> Param:
     return Param(
         name=raw["name"],
-        kind=raw.get("in", "positional"),
+        kind=_parse_enum(raw.get("in", "positional"), field="in", allowed=VALID_PARAM_KINDS),
         flag=raw.get("flag"),
         required=_parse_required(raw.get("required", False)),
         max_length=_parse_max_length(raw.get("max_length", 64)),
+    )
+
+
+def _tool_spec(name: str, spec: dict[str, Any]) -> ToolSpec:
+    return ToolSpec(
+        name=name,
+        tier=_parse_enum(spec["tier"], field="tier", allowed=VALID_TIERS),
+        agent=spec["agent"],
+        description=str(spec.get("description", "")),
+        command=spec.get("command"),
+        params=tuple(_param(p) for p in spec.get("params", [])),
+        args=tuple(spec.get("args", [])),
+        transport=_parse_enum(
+            spec.get("transport", "command"), field="transport", allowed=VALID_TRANSPORTS
+        ),
+        service=str(spec.get("service", "")),
+        content_origin=_parse_enum(
+            spec.get("content_origin", "internal"),
+            field="content_origin",
+            allowed=VALID_CONTENT_ORIGINS,
+        ),
     )
 
 
@@ -80,18 +113,4 @@ def load_catalog() -> dict[str, ToolSpec]:
         resources.files("citadel.policy").joinpath("tools.json").read_text(encoding="utf-8"),
         parse_constant=_reject_json_constant,
     )
-    return {
-        name: ToolSpec(
-            name=name,
-            tier=spec["tier"],
-            agent=spec["agent"],
-            description=str(spec.get("description", "")),
-            command=spec.get("command"),
-            params=tuple(_param(p) for p in spec.get("params", [])),
-            args=tuple(spec.get("args", [])),
-            transport=str(spec.get("transport", "command")),
-            service=str(spec.get("service", "")),
-            content_origin=str(spec.get("content_origin", "internal")),
-        )
-        for name, spec in raw["tools"].items()
-    }
+    return {name: _tool_spec(name, spec) for name, spec in raw["tools"].items()}
