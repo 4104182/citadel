@@ -42,8 +42,14 @@ class Entitlements:
         """
         if not tags:
             return cls.for_tenant(tenant_id)
+        own_tag = f"tenant:{tenant_id}"
+        for tag in tags:
+            if not isinstance(tag, str) or not tag or "\n" in tag or "\r" in tag:
+                raise QueryRefused("entitlement tags must be non-empty single-line strings")
+            if tag.startswith("tenant:") and tag != own_tag:
+                raise QueryRefused("the entitlement set references another tenant")
         resolved = cls(tags=tuple(sorted(set(tags))))
-        if f"tenant:{tenant_id}" not in resolved.tags:
+        if own_tag not in resolved.tags:
             raise QueryRefused("the entitlement set does not belong to this tenant")
         return resolved
 
