@@ -20,7 +20,7 @@ from citadel.entitlements import Entitlements
 from citadel.research.labels import external_flags, label_untrusted
 from citadel.retrieval.embed import Embedder
 from citadel.retrieval.errors import QueryRefused, RetrievalUnavailable
-from citadel.retrieval.ingest import collection_name
+from citadel.retrieval.ingest import IngestRefused, collection_name
 from citadel.retrieval.query import (
     Results,
     RetrievedChunk,
@@ -197,7 +197,8 @@ class RetrievalActivities:
             return refused
         try:
             entitlements = _entitlements(request)
-        except QueryRefused as exc:
+            collection_name(request.tenant_id)
+        except (QueryRefused, IngestRefused) as exc:
             return RetrievalOutcome(
                 status="refused", rule_id="retrieval.invalid_tenant", detail=str(exc)
             )
