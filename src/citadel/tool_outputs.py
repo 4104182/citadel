@@ -99,7 +99,7 @@ def purge(conn: Any, *, days: int | None = None) -> int:  # noqa: ANN401 - as ab
     the same failure this module exists to avoid, one layer up.
     """
     ttl = TTL_DAYS if days is None else days
-    if ttl <= 0:
+    if isinstance(ttl, bool) or not isinstance(ttl, int) or ttl <= 0:
         raise ValueError("a retention period of zero days would delete every body")
     deleted = conn.execute(PURGE_SQL, (ttl,)).fetchall()
     return len(deleted)
