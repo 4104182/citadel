@@ -57,7 +57,7 @@ AUTHZ_MODEL_TTL_SECONDS: Final = 60
 AUTHZ_MODEL_TIMEOUT_SECONDS: Final = 2.0
 MAX_OPENFGA_RESPONSE_BYTES: Final = 16_777_216
 
-_model_id: tuple[float, str] | None = None
+_model_id: tuple[tuple[str, str, str], float, str] | None = None
 _model_id_lock = threading.Lock()
 
 
@@ -129,13 +129,18 @@ def authorization_model_id(*, opener: Any = None) -> str:
     global _model_id
     api_url = os.environ.get("OPENFGA_API_URL", "http://openfga:8080").rstrip("/")
     store_name = os.environ.get("OPENFGA_STORE_NAME", "citadel")
+    cache_key = (api_url, store_name, os.environ.get("OPENFGA_STORE_ID", "").strip())
     now = time.monotonic()
     with _model_id_lock:
         cached = _model_id
-        if cached is not None and now - cached[0] < AUTHZ_MODEL_TTL_SECONDS:
-            return cached[1]
+        if (
+            cached is not None
+            and cached[0] == cache_key
+            and now - cached[1] < AUTHZ_MODEL_TTL_SECONDS
+        ):
+            return cached[2]
         model_id = _fetch_authorization_model_id(api_url, store_name, opener)
-        _model_id = (time.monotonic(), model_id)
+        _model_id = (cache_key, time.monotonic(), model_id)
         return model_id
 
 
