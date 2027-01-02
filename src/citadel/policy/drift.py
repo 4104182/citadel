@@ -33,6 +33,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import urllib.parse
 import urllib.request
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -164,7 +165,8 @@ def model_problems(committed: dict[str, Any], loaded: dict[str, Any]) -> tuple[s
 
 def latest_model(api_url: str, store_id: str) -> dict[str, Any]:
     """The model the store enforces: the newest one it holds."""
-    url = f"{api_url}/stores/{store_id}/authorization-models?page_size=1"
+    encoded_store_id = urllib.parse.quote(store_id, safe="")
+    url = f"{api_url}/stores/{encoded_store_id}/authorization-models?page_size=1"
     request = urllib.request.Request(url, headers=auth_headers())
     with open_url(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
         raw = response.read(MAX_OPENFGA_RESPONSE_BYTES + 1)
