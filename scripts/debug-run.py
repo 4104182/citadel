@@ -153,12 +153,13 @@ def compose(service: str, *argv: str, stdin: str = "", missing: str = "") -> str
 
 def ledger(run_id: str) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
     """The run row and every audited event, in `seq` order."""
+    canonical_run_id = str(uuid.UUID(run_id))
     out = compose(
         "postgres",
         "sh",
         "-c",
         'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -X -v ON_ERROR_STOP=1',
-        stdin=LEDGER_SQL.format(run=run_id),
+        stdin=LEDGER_SQL.format(run=canonical_run_id),
     )
     lines = out.splitlines()
     row = json.loads(lines[0], parse_constant=_reject_json_constant) if lines else None
