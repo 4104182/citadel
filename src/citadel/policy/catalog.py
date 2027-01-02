@@ -59,12 +59,18 @@ def _parse_max_length(value: Any) -> int:
     return value
 
 
+def _parse_required(value: Any) -> bool:
+    if not isinstance(value, bool):
+        raise ValueError("required must be a boolean")
+    return value
+
+
 def _param(raw: dict[str, Any]) -> Param:
     return Param(
         name=raw["name"],
         kind=raw.get("in", "positional"),
         flag=raw.get("flag"),
-        required=bool(raw.get("required", False)),
+        required=_parse_required(raw.get("required", False)),
         max_length=_parse_max_length(raw.get("max_length", 64)),
     )
 
