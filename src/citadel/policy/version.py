@@ -54,6 +54,7 @@ COMBO_REPORTED_MODEL: Final = "auto"
 # cost. A schema swap rotates partitions within it (ADR-030 phase 3).
 AUTHZ_MODEL_TTL_SECONDS: Final = 60
 AUTHZ_MODEL_TIMEOUT_SECONDS: Final = 2.0
+MAX_OPENFGA_RESPONSE_BYTES: Final = 16_777_216
 
 _model_id: tuple[float, str] | None = None
 _model_id_lock = threading.Lock()
@@ -166,7 +167,12 @@ def _get_json(url: str, opener: Any) -> dict[str, Any]:
     request = Request(url, headers={"Accept": "application/json", **bearer_header(TOKEN_ENV)})
     try:
         with open_url(request, timeout=AUTHZ_MODEL_TIMEOUT_SECONDS, opener=opener) as response:
-            page = json.loads(response.read(), parse_constant=_reject_json_constant)
+            raw = response.read(MAX_OPENFGA_RESPONSE_BYTES + 1)
+            if len(raw) > MAX_OPENFGA_RESPONSE_BYTES:
+                raise VersionUnavailable(
+                    f"openfga response exceeded {MAX_OPENFGA_RESPONSE_BYTES} bytes"
+                )
+            page = json.loads(raw, parse_constant=_reject_json_constant)
     except (OSError, ValueError) as exc:
         raise VersionUnavailable(f"openfga unreachable: {exc}") from exc
     if not isinstance(page, dict):
