@@ -143,12 +143,18 @@ def model_call(outcome: str) -> None:
     MODEL_CALLS.labels(outcome=_label(outcome, MODEL_OUTCOMES)).inc()
 
 
+def _non_negative_count(value: int | float) -> int | float:
+    if isinstance(value, bool) or not math.isfinite(value) or value <= 0:
+        return 0
+    return value
+
+
 def model_usage(
     *, prompt_tokens: int, completion_tokens: int, cost_usd: float | None, cost_source: str
 ) -> None:
     """Tokens and cost from one successful model reply."""
-    MODEL_TOKENS.labels(kind="prompt").inc(max(prompt_tokens, 0))
-    MODEL_TOKENS.labels(kind="completion").inc(max(completion_tokens, 0))
+    MODEL_TOKENS.labels(kind="prompt").inc(_non_negative_count(prompt_tokens))
+    MODEL_TOKENS.labels(kind="completion").inc(_non_negative_count(completion_tokens))
     if cost_usd is None or cost_source != "reported" or not math.isfinite(cost_usd):
         MODEL_COST_UNREPORTED.inc()
         return
@@ -212,7 +218,7 @@ def _scrape_token() -> str:
 
 def check_scrape_auth(authorization: str | None) -> None:
     """A configured bearer token, compared in constant time; fail closed when unset."""
-    token = _scrape_token()
+    token = _scrape_token().strip()
     if not token:
         raise ScrapeRefused(
             HTTPStatus.SERVICE_UNAVAILABLE,
