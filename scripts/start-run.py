@@ -31,6 +31,7 @@ import argparse
 import json
 import os
 import pathlib
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -44,6 +45,8 @@ API_URL = os.environ.get("CITADEL_API_URL", "http://127.0.0.1:18000").rstrip("/"
 SECRETS_DIR = pathlib.Path(os.environ.get("CITADEL_SECRETS_DIR", "secrets"))
 
 TERMINAL = {"completed", "failed", "cancelled"}
+MAX_RESPONSE_BYTES = 16 * 1024 * 1024
+_AGENT_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 
 
 def _reject_json_constant(value: str) -> Any:
@@ -63,6 +66,8 @@ def setting(name: str, default: str = "") -> str:
 
 def default_pack(agent: str) -> str:
     """Read the installed pack name: no run may guess a stale skill version."""
+    if not _AGENT_NAME.fullmatch(agent):
+        raise SystemExit(f"invalid agent name: {agent!r}")
     manifest = pathlib.Path(__file__).resolve().parent.parent / "skills" / agent / "manifest.json"
     try:
         raw = json.loads(manifest.read_text(encoding="utf-8"), parse_constant=_reject_json_constant)
@@ -81,7 +86,9 @@ def open_request(request: urllib.request.Request) -> Any:
     # into a path are percent-escaped; no response or argument chooses the host.
     # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
     with urllib.request.urlopen(request, timeout=30) as response:
-        body = response.read()
+        body = response.read(MAX_RESPONSE_BYTES + 1)
+    if len(body) > MAX_RESPONSE_BYTES:
+        raise ValueError(f"response exceeded {MAX_RESPONSE_BYTES} bytes")
     return json.loads(body, parse_constant=_reject_json_constant) if body else {}
 
 
@@ -214,7 +221,16 @@ def status_of(token: str, run_id: str) -> str | None:
     listing = open_request(
         urllib.request.Request(f"{API_URL}/runs", headers={"Authorization": f"Bearer {token}"})
     )
-    return {row["id"]: row["status"] for row in listing.get("runs", [])}.get(run_id)
+    if not isinstance(listing, dict):
+        return None
+    runs = listing.get("runs")
+    if not isinstance(runs, list):
+        return None
+    for row in runs:
+        if isinstance(row, dict) and row.get("id") == run_id:
+            status = row.get("status")
+            return status if isinstance(status, str) else None
+    return None
 
 
 def poll_status(token: str, run_id: str, user: str) -> tuple[str | None, str]:
@@ -228,6 +244,7 @@ def poll_status(token: str, run_id: str, user: str) -> tuple[str | None, str]:
     except urllib.error.HTTPError as exc:
         if exc.code != 401:
             raise
+        exc.close()
     fresh = user_token(user)
     return status_of(fresh, run_id), fresh
 
@@ -286,7 +303,9 @@ def main() -> int:
             try:
                 outcome, token = poll_status(token, run_id, args.user)
             except urllib.error.HTTPError as exc:
-                print(f"run {run_id}: status unknown (poll failed: {exc.code})")
+                code = exc.code
+                exc.close()
+                print(f"run {run_id}: status unknown (poll failed: {code})")
                 return 1
         print(f"run {run_id}: {outcome}")
         return 0 if outcome == "completed" else 1
