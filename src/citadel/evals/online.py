@@ -251,7 +251,11 @@ def create_dataset(*, endpoint: Endpoint, opener: Opener | None = None) -> str:
         endpoint=endpoint,
         opener=opener,
     )
-    return str(payload["dataset"]["dataset_id"])
+    dataset = payload.get("dataset")
+    dataset_id = dataset.get("dataset_id") if isinstance(dataset, dict) else None
+    if not isinstance(dataset_id, str) or not _is_safe_dataset_id(dataset_id):
+        raise DatasetError("MLflow returned no valid dataset_id")
+    return dataset_id
 
 
 def merge_records(
@@ -260,6 +264,8 @@ def merge_records(
     """`POST /api/3.0/mlflow/datasets/<id>/records`. MLflow merges on the inputs."""
     if endpoint.dataset_id is None:
         raise DatasetError("no dataset to merge into; create one first")
+    if not isinstance(endpoint.dataset_id, str) or not _is_safe_dataset_id(endpoint.dataset_id):
+        raise DatasetError("invalid dataset_id")
     payload = _call(
         "POST",
         f"/api/3.0/mlflow/datasets/{endpoint.dataset_id}/records",
@@ -303,11 +309,21 @@ def _call(
     )
     try:
         with (opener or urllib.request.urlopen)(request, timeout=10) as response:
-            return dict(json.loads(response.read(), parse_constant=_reject_json_constant))
+            decoded = json.loads(response.read(), parse_constant=_reject_json_constant)
     except urllib.error.HTTPError as exc:
+        exc.close()
         raise DatasetError(_refused(method, path, f"HTTP {exc.code}")) from exc
     except (OSError, ValueError) as exc:
         raise DatasetError(_refused(method, path, str(exc))) from exc
+    if not isinstance(decoded, dict):
+        raise DatasetError(_refused(method, path, "unexpected response payload"))
+    return decoded
+
+
+def _is_safe_dataset_id(value: str) -> bool:
+    if not value or value != value.strip() or ".." in value:
+        return False
+    return not any(ch in "/?#\\" or ord(ch) <= 32 or ord(ch) == 127 for ch in value)
 
 
 def _refused(method: str, path: str, reason: str) -> str:
@@ -338,12 +354,16 @@ def dataset_id_from(ledger_rows: Sequence[tuple[Any, ...]]) -> str | None:
     """
     for row in ledger_rows:
         payload = row[1]
-        body = (
-            payload
-            if isinstance(payload, dict)
-            else json.loads(str(payload), parse_constant=_reject_json_constant)
-        )
+        if isinstance(payload, dict):
+            body: Any = payload
+        else:
+            try:
+                body = json.loads(str(payload), parse_constant=_reject_json_constant)
+            except (ValueError, TypeError):
+                continue
+        if not isinstance(body, dict):
+            continue
         candidate = body.get("dataset_id")
-        if isinstance(candidate, str) and candidate:
+        if isinstance(candidate, str) and _is_safe_dataset_id(candidate):
             return candidate
     return None
