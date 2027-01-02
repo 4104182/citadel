@@ -21,7 +21,9 @@ Run from the repository root (or through `make docs-check`):
 from __future__ import annotations
 
 import argparse
+import os
 import re
+import stat
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -29,6 +31,30 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SERVICE_LINE = re.compile(r"^  ([A-Za-z0-9_.-]+):\s*$")
+MAX_TEXT_BYTES = 16 * 1024 * 1024
+
+
+def _read_regular_text(path: Path, limit: int = MAX_TEXT_BYTES) -> str:
+    """Read bounded UTF-8 text from a regular file without following symlinks or blocking."""
+    flags = (
+        os.O_RDONLY
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_NONBLOCK", 0)
+        | getattr(os, "O_CLOEXEC", 0)
+    )
+    fd = os.open(path, flags)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError(f"path is not a regular file: {path}")
+        handle = os.fdopen(fd, "rb")
+    except BaseException:
+        os.close(fd)
+        raise
+    with handle:
+        raw = handle.read(limit + 1)
+    if len(raw) > limit:
+        raise ValueError(f"file exceeds {limit} bytes: {path}")
+    return raw.decode("utf-8")
 
 
 @dataclass
@@ -50,7 +76,7 @@ def parse_services(path: Path) -> dict[str, Service]:
     services: dict[str, Service] = {}
     current: str | None = None
     in_services = False
-    for raw in path.read_text(encoding="utf-8").splitlines():
+    for raw in _read_regular_text(path).splitlines():
         if not raw.strip() or raw.lstrip().startswith("#"):
             continue
         if raw.startswith("services:"):
@@ -145,7 +171,7 @@ def main() -> int:
             print(f"{key}: {value}")
         return 0
 
-    text = re.sub(r"\s+", " ", (ROOT / "README.md").read_text(encoding="utf-8"))
+    text = re.sub(r"\s+", " ", _read_regular_text(ROOT / "README.md"))
     errors: list[str] = []
     check(
         "What runs today: make up",
