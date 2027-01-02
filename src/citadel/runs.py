@@ -13,10 +13,10 @@ class PostgresRunStore:
 
     def exists(self, *, tenant_id: str, run_id: str) -> bool:
         try:
-            uuid.UUID(run_id)
+            parsed = uuid.UUID(run_id)
         except (ValueError, AttributeError, TypeError):
             # A malformed id is simply not a run in this tenant.
             return False
         with tenant_connection(self._dsn, tenant_id) as conn:
-            row = conn.execute("SELECT 1 FROM runs WHERE id = %s", (run_id,)).fetchone()
+            row = conn.execute("SELECT 1 FROM runs WHERE id = %s", (str(parsed),)).fetchone()
         return row is not None
