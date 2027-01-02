@@ -71,7 +71,7 @@ class RunBudget:
     """A token bucket per principal. One token is one request."""
 
     def __init__(self, per_minute: int, *, clock: Callable[[], float] = time.monotonic) -> None:
-        if per_minute < 1:
+        if isinstance(per_minute, bool) or not isinstance(per_minute, int) or per_minute < 1:
             raise ValueError("a run budget needs at least one run per minute")
         self._rate = per_minute / SECONDS_PER_MINUTE
         self._capacity = float(per_minute)
