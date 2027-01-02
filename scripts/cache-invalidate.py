@@ -24,8 +24,8 @@ from citadel.env import secret
 
 
 def main(argv: list[str], *, backend: CacheStore | None = None) -> int:
-    tenant = argv[1].strip() if len(argv) > 1 else ""
-    if not tenant:
+    tenant = argv[1].strip() if len(argv) == 2 else ""
+    if len(argv) != 2 or not tenant:
         print("usage: cache-invalidate.py TENANT", file=sys.stderr)
         return 2
 
