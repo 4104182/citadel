@@ -77,7 +77,11 @@ class CacheKey:
             "policy_version",
             "authorization_model_id",
         )
-        missing = [name for name in required if not getattr(self, name)]
+        missing = [
+            name
+            for name in required
+            if not isinstance(getattr(self, name), str) or not getattr(self, name).strip()
+        ]
         if missing:
             raise ValueError(f"cache key is missing {', '.join(missing)}")
 
@@ -186,6 +190,8 @@ class InMemoryCacheStore:
     def candidates(
         self, *, tenant_id: str, partition_key: str, now: float, limit: int
     ) -> list[CacheEntry]:
+        if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
+            raise ValueError("cache candidate limit must be a positive integer")
         live = [
             entry
             for (tenant, partition, _), entry in self.entries.items()
@@ -292,7 +298,7 @@ class PostgresCacheStore:
 @contextmanager
 def _connection(dsn: str, tenant_id: str) -> Iterator[Any]:
     """A driver failure is a miss, not a crashed model step."""
-    if not tenant_id:
+    if not isinstance(tenant_id, str) or not tenant_id.strip():
         raise CacheUnavailable("cache access needs a tenant")
     try:
         with tenant_connection(dsn, tenant_id) as conn:
