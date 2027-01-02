@@ -25,13 +25,24 @@ import os
 from dataclasses import dataclass
 from typing import Any, Final
 
-MAX_STORED_BYTES = int(os.environ.get("CITADEL_OUTPUT_STORE_MAX_BYTES", 1_048_576))
+def _positive_int_env(variable: str, default: int) -> int:
+    raw = os.environ.get(variable, "").strip()
+    if not raw:
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        return default
+    return value if value > 0 else default
+
+
+MAX_STORED_BYTES = _positive_int_env("CITADEL_OUTPUT_STORE_MAX_BYTES", 1_048_576)
 
 # The run history is the account of what happened; a body here is the working copy
 # of it. 90 days is long enough to investigate a quarter's incidents and short
 # enough that an unlucky DLP miss does not become a permanent archive of tool
 # output. Override per deployment, not per call.
-TTL_DAYS: Final = int(os.environ.get("CITADEL_OUTPUT_STORE_TTL_DAYS", 90))
+TTL_DAYS: Final = _positive_int_env("CITADEL_OUTPUT_STORE_TTL_DAYS", 90)
 
 # RETURNING, not a row count: the caller gets the number of bodies actually
 # deleted, which is what a retention job should report.
