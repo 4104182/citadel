@@ -269,6 +269,8 @@ def _missing_result(timed_out: bool, returncode: int) -> CodeResult:
 
 
 def _payload(source: str, output_limit: int) -> bytes:
+    if isinstance(output_limit, bool) or not isinstance(output_limit, int) or output_limit < 1:
+        raise CodeModeError("output_limit must be an integer >= 1")
     if len(source) > CODE_MAX_SOURCE_CHARS:
         raise CodeModeError(
             f"code is {len(source)} characters; the limit is {CODE_MAX_SOURCE_CHARS}"
