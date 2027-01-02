@@ -12,6 +12,7 @@ extra). The rest of the app never loads it.
 from __future__ import annotations
 
 import http.client
+import math
 import os
 import socket
 import ssl
@@ -179,6 +180,15 @@ def fetch(
     connect: Connect = _connect,
     resolver: Resolver | None = None,
 ) -> Page:
+    if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes < 1:
+        raise ValueError("max_bytes must be an integer >= 1")
+    if (
+        isinstance(timeout, bool)
+        or not isinstance(timeout, (int, float))
+        or not math.isfinite(timeout)
+        or timeout <= 0
+    ):
+        raise ValueError("timeout must be a positive finite number")
     current = url
     for _ in range(MAX_REDIRECTS + 1):
         target = check(current) if resolver is None else check(current, resolver=resolver)
