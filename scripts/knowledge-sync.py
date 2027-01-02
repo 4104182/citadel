@@ -23,14 +23,18 @@ stdlib, and a host whose `python3` is older dies inside `main` after the daemon 
 from __future__ import annotations
 
 import argparse
+import os
+import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 INVENTORY = ROOT / "knowledge" / "topology" / "host-inventory.md"
+_TENANT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 
 
 def containers(ps_output: str) -> list[tuple[str, str]]:
@@ -84,13 +88,16 @@ def render(rows: list[tuple[str, str]], generated_at: str, command: str) -> str:
 def docker_ps() -> str:
     if shutil.which("docker") is None:
         raise SystemExit("docker is not on PATH; the inventory is generated from the live daemon")
-    result = subprocess.run(
-        ["docker", "ps", "--format", "{{.Names}}|{{.Status}}"],
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=30,
-    )
+    try:
+        result = subprocess.run(
+            ["docker", "ps", "--format", "{{.Names}}|{{.Status}}"],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=30,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise SystemExit(f"docker ps failed: {exc}") from exc
     if result.returncode != 0:
         raise SystemExit(f"docker ps failed: {result.stderr.strip()}")
     return result.stdout
@@ -102,6 +109,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--skip-ingest", action="store_true")
     args = parser.parse_args(argv)
+    if not _TENANT_ID.fullmatch(args.tenant) or ".." in args.tenant:
+        raise SystemExit(f"invalid tenant id: {args.tenant!r}")
 
     from datetime import UTC, datetime
 
@@ -115,7 +124,14 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     INVENTORY.parent.mkdir(parents=True, exist_ok=True)
-    INVENTORY.write_text(document, encoding="utf-8")
+    fd, tmp_name = tempfile.mkstemp(prefix=".host-inventory-", dir=INVENTORY.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(document)
+        os.replace(tmp_name, INVENTORY)
+    except Exception:
+        Path(tmp_name).unlink(missing_ok=True)
+        raise
     print(f"regenerated {INVENTORY.relative_to(ROOT)}")
 
     if args.skip_ingest:
