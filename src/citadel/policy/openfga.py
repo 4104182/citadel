@@ -86,7 +86,10 @@ def resolve_store_id(api_url: str, store_name: str) -> str:
         raise PolicyError(f"cannot list openfga stores: {exc}") from exc
     for store in response.stores or []:
         if store.name == store_name:
-            return str(store.id)
+            store_id = store.id
+            if not isinstance(store_id, str) or not store_id.strip():
+                raise PolicyError(f"openfga store {store_name!r} has no valid id")
+            return store_id
     raise PolicyError(f"openfga store {store_name!r} does not exist; run the policy bootstrap")
 
 
