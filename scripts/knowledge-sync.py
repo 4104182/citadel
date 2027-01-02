@@ -23,9 +23,11 @@ stdlib, and a host whose `python3` is older dies inside `main` after the daemon 
 from __future__ import annotations
 
 import argparse
+import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from collections import defaultdict
 from pathlib import Path
 
@@ -96,6 +98,30 @@ def docker_ps() -> str:
     return result.stdout
 
 
+def _write_atomic(path: Path, text: str) -> None:
+    """Write UTF-8 text atomically without following a symlink destination."""
+    if path.is_symlink():
+        raise ValueError(f"refusing to write through symlink: {path}")
+    fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        try:
+            handle = os.fdopen(fd, "w", encoding="utf-8")
+        except BaseException:
+            os.close(fd)
+            raise
+        with handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_name, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Regenerate, ingest and prune a tenant's corpus")
     parser.add_argument("--tenant", default="lab-a")
@@ -115,7 +141,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     INVENTORY.parent.mkdir(parents=True, exist_ok=True)
-    INVENTORY.write_text(document, encoding="utf-8")
+    _write_atomic(INVENTORY, document)
     print(f"regenerated {INVENTORY.relative_to(ROOT)}")
 
     if args.skip_ingest:
