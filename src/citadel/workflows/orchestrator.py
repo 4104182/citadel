@@ -114,9 +114,16 @@ class RunAnswer:
             if isinstance(citations, list)
             else []
         )
+        raw_answer = payload.get("answer")
+        raw_ids = payload.get("citation_ids")
+        citation_ids = (
+            tuple(str(citation) for citation in raw_ids)
+            if isinstance(raw_ids, list)
+            else ()
+        )
         return cls(
-            text=str(payload.get("answer", ""))[:4000],
-            citation_ids=tuple(str(citation) for citation in payload.get("citation_ids", [])),
+            text=str(raw_answer if raw_answer is not None else "")[:4000],
+            citation_ids=citation_ids,
             sources=tuple(
                 {
                     "id": str(row.get("chunk_id", "")),
