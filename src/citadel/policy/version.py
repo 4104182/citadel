@@ -162,11 +162,21 @@ def _store_id(api_url: str, store_name: str, opener: Any) -> str:
     raise VersionUnavailable(f"openfga store {store_name!r} does not exist")
 
 
+MAX_RESPONSE_BYTES: Final = 16 * 1024 * 1024
+
+
+def _read_bounded(stream: Any, limit: int = MAX_RESPONSE_BYTES) -> bytes:
+    data = stream.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError(f"response exceeded {limit} bytes")
+    return data
+
+
 def _get_json(url: str, opener: Any) -> dict[str, Any]:
     request = Request(url, headers={"Accept": "application/json", **bearer_header(TOKEN_ENV)})
     try:
         with open_url(request, timeout=AUTHZ_MODEL_TIMEOUT_SECONDS, opener=opener) as response:
-            page = json.loads(response.read(), parse_constant=_reject_json_constant)
+            page = json.loads(_read_bounded(response), parse_constant=_reject_json_constant)
     except (OSError, ValueError) as exc:
         raise VersionUnavailable(f"openfga unreachable: {exc}") from exc
     if not isinstance(page, dict):
