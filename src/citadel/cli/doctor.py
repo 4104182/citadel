@@ -62,17 +62,22 @@ def _compose_services() -> Check:
             timeout=10,
             check=False,
         )
-    except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
+    except (OSError, subprocess.TimeoutExpired) as exc:
         return Check("compose", DOWN, f"docker unavailable: {exc}", "is Docker running?")
+    if finished.returncode != 0:
+        return Check("compose", DOWN, f"docker ps exited {finished.returncode}", "is Docker running?")
     rows = [
-        line.split("\t")
+        parts
         for line in finished.stdout.splitlines()
-        if line.startswith("citadel-") or line.startswith("bastion-")
+        if (line.startswith("citadel-") or line.startswith("bastion-"))
+        and len(parts := line.split("\t")) == 2
     ]
     running = [name for name, state in rows if state == "running"]
     if not rows:
         return Check("compose", DOWN, "no Citadel containers", "make up")
-    return Check("compose", OK, f"{len(running)}/{len(rows)} running")
+    status = OK if running else DOWN
+    hint = "" if running else "make up"
+    return Check("compose", status, f"{len(running)}/{len(rows)} running", hint)
 
 
 def _http_check(name: str, url: str, hint: str) -> Check:
@@ -80,6 +85,7 @@ def _http_check(name: str, url: str, hint: str) -> Check:
     try:
         status = reachable(url)
     except urllib.error.HTTPError as exc:
+        exc.close()
         return Check(name, DOWN, f"{url} -> HTTP {exc.code}", hint)
     except (urllib.error.URLError, OSError) as exc:
         return Check(name, DOWN, f"{url} -> {type(exc).__name__}", hint)
@@ -87,17 +93,17 @@ def _http_check(name: str, url: str, hint: str) -> Check:
 
 
 def _mlflow() -> Check:
-    url = os.environ.get("CITADEL_MLFLOW_URL", "http://localhost:5000")
+    url = os.environ.get("CITADEL_MLFLOW_URL", "http://localhost:5000").rstrip("/")
     return _http_check("mlflow", f"{url}/health", "make mlflow-ui (the UI is loopback-only)")
 
 
 def _api() -> Check:
-    url = os.environ.get("CITADEL_API_URL", "http://127.0.0.1:18000")
+    url = os.environ.get("CITADEL_API_URL", "http://127.0.0.1:18000").rstrip("/")
     return _http_check("api", f"{url}/healthz", "make up")
 
 
 def _keycloak() -> Check:
-    base = os.environ.get("KEYCLOAK_PUBLIC_URL", "http://localhost:18081")
+    base = os.environ.get("KEYCLOAK_PUBLIC_URL", "http://localhost:18081").rstrip("/")
     realm = os.environ.get("KEYCLOAK_REALM", "citadel")
     return _http_check(
         "keycloak",
@@ -154,7 +160,8 @@ PROBES: tuple[Callable[[], Check], ...] = (
 
 
 def run_checks(probes: Sequence[Callable[[], Check]] | None = None) -> Report:
-    return Report(checks=[probe() for probe in (probes or PROBES)])
+    selected = PROBES if probes is None else probes
+    return Report(checks=[probe() for probe in selected])
 
 
 def _line(check: Check) -> str:
