@@ -189,7 +189,9 @@ def _provenance_ok(provenance: Provenance) -> bool:
     if not isinstance(provenance, Provenance):
         return False
     values = (provenance.connector, provenance.agent, provenance.correlation_id)
-    return all(value.strip() and len(value) <= MAX_FIELD for value in values)
+    return all(
+        isinstance(value, str) and value.strip() and len(value) <= MAX_FIELD for value in values
+    )
 
 
 def _evidence(result: AgentResult) -> dict[str, Any]:
