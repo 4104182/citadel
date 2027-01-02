@@ -217,8 +217,11 @@ def _blob_text(
     )
     if not isinstance(blob, dict) or blob.get("encoding") != "base64":
         raise IngestRefused(f"{repo}: blob {entry.get('path')!r} is not base64")
+    content = blob.get("content")
+    if not isinstance(content, str):
+        raise IngestRefused(f"{repo}: blob {entry.get('path')!r} has no base64 content")
     try:
-        return base64.b64decode(blob["content"]).decode("utf-8")
+        return base64.b64decode(content).decode("utf-8")
     except (ValueError, UnicodeDecodeError):
         return None  # a binary is not a document
 
