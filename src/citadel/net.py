@@ -13,6 +13,7 @@ front of a test double would only be theatre.
 
 from __future__ import annotations
 
+import math
 import urllib.parse
 from typing import Any
 from urllib.request import Request, urlopen
@@ -26,9 +27,22 @@ class UnsafeUrl(ValueError):
 
 def open_url(request: Request, *, timeout: float, opener: Any = None) -> Any:
     """Open an http(s) URL. Any other scheme raises before a connection."""
-    scheme = urllib.parse.urlsplit(request.full_url).scheme.lower()
+    url = request.full_url
+    if any(ch in url for ch in ("\r", "\n", "\x00")):
+        raise UnsafeUrl("refusing URL with control characters")
+    parts = urllib.parse.urlsplit(url)
+    scheme = parts.scheme.lower()
     if scheme not in SAFE_SCHEMES:
         raise UnsafeUrl(f"refusing {scheme or 'schemeless'!r} URL: only http and https are allowed")
+    if not parts.hostname:
+        raise UnsafeUrl("refusing URL without a hostname")
+    if (
+        isinstance(timeout, bool)
+        or not isinstance(timeout, (int, float))
+        or not math.isfinite(timeout)
+        or timeout <= 0
+    ):
+        raise ValueError(f"timeout must be a positive finite number, got {timeout!r}")
     # The scheme check above is the control; this is the transport it guards.
     transport = opener or urlopen
     return transport(request, timeout=timeout)
