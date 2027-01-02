@@ -9,6 +9,7 @@ cannot be exported leaves `eval.sample status=skipped` with a bounded reason.
 from __future__ import annotations
 
 import json
+import math
 import os
 from typing import Any, Final
 
@@ -200,7 +201,7 @@ def _eval_policy() -> tuple[eval_online.Policy, str] | None:
     """The sampler's policy and tracking URI, or None when it is switched off."""
     policy = eval_online.policy_from_env()
     tracking = os.environ.get("MLFLOW_TRACKING_URI", "").rstrip("/")
-    if policy.rate <= 0 or not tracking:
+    if not math.isfinite(policy.rate) or policy.rate <= 0 or not tracking:
         metrics.eval_sample("disabled")
         return None
     return policy, tracking
