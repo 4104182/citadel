@@ -106,13 +106,16 @@ def close_request(
     another row. Elapsed time comes from the database clock, which both
     timestamps use: a skewed worker clock must not decide how long a human took.
     """
+    if not isinstance(approved, bool):
+        raise ValueError(f"approved must be a bool, got {type(approved).__name__}")
+    decision = "approved" if approved else "denied"
     with tenant_connection(dsn, tenant_id) as conn:
         closed = conn.execute(
             "UPDATE approval_requests"
             " SET status = %s, decided_by = %s, reason = %s, decided_at = now()"
             " WHERE id = %s::uuid AND status = 'pending'"
             " RETURNING EXTRACT(EPOCH FROM (now() - created_at))",
-            ("approved" if approved else "denied", approver, reason, request_id),
+            (decision, approver, reason, request_id),
         ).fetchone()
-    if closed is not None:
-        metrics.approval_decision("approved" if approved else "denied", float(closed[0]))
+    if closed is not None and closed[0] is not None:
+        metrics.approval_decision(decision, float(closed[0]))
