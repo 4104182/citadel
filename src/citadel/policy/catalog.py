@@ -13,11 +13,11 @@ from importlib import resources
 from typing import Any
 
 
-@dataclass(frozen=True)
 def _reject_json_constant(value: str) -> Any:
     raise ValueError(f"non-finite JSON constant: {value}")
 
 
+@dataclass(frozen=True)
 class Param:
     name: str
     kind: str  # positional | flag | text | body_file | code
