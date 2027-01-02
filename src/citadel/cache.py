@@ -331,7 +331,16 @@ def _entry(row: tuple[Any, ...]) -> CacheEntry:
 def _vector(raw: object) -> tuple[float, ...] | None:
     if not isinstance(raw, list) or not raw:
         return None
-    return tuple(float(value) for value in raw)
+    values: list[float] = []
+    for value in raw:
+        if (
+            not isinstance(value, (int, float))
+            or isinstance(value, bool)
+            or not math.isfinite(value)
+        ):
+            return None
+        values.append(float(value))
+    return tuple(values)
 
 
 @dataclass
