@@ -13,6 +13,7 @@ front of a test double would only be theatre.
 
 from __future__ import annotations
 
+import math
 import urllib.parse
 from typing import Any
 from urllib.request import Request, urlopen
@@ -26,8 +27,15 @@ class UnsafeUrl(ValueError):
 
 def open_url(request: Request, *, timeout: float, opener: Any = None) -> Any:
     """Open an http(s) URL. Any other scheme raises before a connection."""
+    if (
+        isinstance(timeout, bool)
+        or not isinstance(timeout, (int, float))
+        or not math.isfinite(timeout)
+        or timeout <= 0
+    ):
+        raise ValueError("timeout must be a positive finite number")
     url = request.full_url
-    if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in url):
+    if any(ord(ch) < 0x20 or 0x7F <= ord(ch) <= 0x9F for ch in url):
         raise UnsafeUrl("refusing URL containing control characters")
     parsed = urllib.parse.urlsplit(url)
     scheme = parsed.scheme.lower()
