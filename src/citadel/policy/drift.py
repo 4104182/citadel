@@ -172,10 +172,18 @@ def latest_model(api_url: str, store_id: str) -> dict[str, Any]:
             raise PolicyError(
                 f"openfga response exceeded {MAX_OPENFGA_RESPONSE_BYTES} bytes"
             )
-        page: dict[str, Any] = json.loads(raw, parse_constant=_reject_json_constant)
-    models = page.get("authorization_models") or []
+        page: Any = json.loads(raw, parse_constant=_reject_json_constant)
+    if not isinstance(page, dict):
+        raise PolicyError("openfga returned something other than an object")
+    models = page.get("authorization_models")
+    if models is None:
+        models = []
+    if not isinstance(models, list):
+        raise PolicyError("openfga returned non-list authorization_models")
     if not models:
         raise PolicyError("the store holds no authorization model; run `make policy-bootstrap`")
+    if not isinstance(models[0], dict):
+        raise PolicyError("openfga returned non-object authorization model")
     return dict(models[0])
 
 
