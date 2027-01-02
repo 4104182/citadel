@@ -329,3 +329,37 @@ def test_doctor_reports_no_source_as_skip_and_a_dead_one_as_down(
 
 def test_the_protocol_version_is_the_one_the_fixture_speaks() -> None:
     assert PROTOCOL_VERSION == "2026-06-18"
+
+
+def test_post_closes_http_error_before_raising_unavailable() -> None:
+    import io
+    from urllib.error import HTTPError
+
+    closed: list[bool] = []
+
+    class TrackingFp(io.BytesIO):
+        def close(self) -> None:
+            closed.append(True)
+            super().close()
+
+    def failing_opener(request: object, timeout: float = 0.0) -> object:
+        del request, timeout
+        raise HTTPError(
+            "http://mcp.test/mcp",
+            502,
+            "Bad Gateway",
+            hdrs=None,  # type: ignore[arg-type]
+            fp=TrackingFp(b"upstream error"),
+        )
+
+    source = McpSource(
+        name="acme-observability",
+        url="http://mcp.test/mcp",
+        tenant_id="lab-a",
+        actor_id="acme",
+        ledger=Ledger(),
+        opener=failing_opener,
+    )
+    with pytest.raises(McpUnavailable):
+        source._post({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+    assert closed == [True]
