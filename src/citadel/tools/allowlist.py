@@ -65,6 +65,13 @@ class AllowedCommand:
     output_limit: int | None = None
 
 
+
+def _parse_int(value: Any, *, field: str, minimum: int) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
+        raise ValueError(f"{field} must be an integer >= {minimum}")
+    return value
+
+
 def load_allowlist() -> tuple[AllowedCommand, ...]:
     raw: dict[str, Any] = json.loads(
         resources.files("citadel.tools").joinpath("commands.json").read_text(encoding="utf-8"),
@@ -78,9 +85,15 @@ def load_allowlist() -> tuple[AllowedCommand, ...]:
             argv=tuple(entry["argv"]),
             flags=frozenset(entry.get("flags", [])),
             flags_with_value=frozenset(entry.get("flags_with_value", [])),
-            max_positional=int(entry.get("max_positional", 0)),
+            max_positional=_parse_int(
+                entry.get("max_positional", 0), field="max_positional", minimum=0
+            ),
             content_risk=entry.get("content_risk"),
-            output_limit=None if entry.get("output_limit") is None else int(entry["output_limit"]),
+            output_limit=(
+                None
+                if entry.get("output_limit") is None
+                else _parse_int(entry["output_limit"], field="output_limit", minimum=1)
+            ),
         )
         for entry in raw["commands"]
     )
