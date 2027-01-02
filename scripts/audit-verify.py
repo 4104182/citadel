@@ -29,8 +29,8 @@ class Ledger(Protocol):
 def main(argv: list[str], *, open_ledger: Callable[[str], Ledger] | None = None) -> int:
     from citadel.audit import AuditLedger
 
-    tenants = argv[1:]
-    if not tenants:
+    tenants = [tenant.strip() for tenant in argv[1:]]
+    if not tenants or any(not tenant for tenant in tenants):
         print("usage: audit-verify.py TENANT [TENANT ...]", file=sys.stderr)
         return 2
     dsn = os.environ.get("CITADEL_DB_DSN")
