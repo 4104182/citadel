@@ -61,7 +61,14 @@ def validate_approval(
     if isinstance(ttl, bool) or not isinstance(ttl, int) or ttl <= 0:
         raise IdentityError("approval has no usable lifetime")
     current = time.time() if now is None else now
-    if not math.isfinite(created_at) or not math.isfinite(current):
+    if (
+        isinstance(created_at, bool)
+        or not isinstance(created_at, (int, float))
+        or isinstance(current, bool)
+        or not isinstance(current, (int, float))
+        or not math.isfinite(created_at)
+        or not math.isfinite(current)
+    ):
         raise IdentityError("approval has no usable timestamp")
     if current > created_at + ttl:
         raise IdentityError("approval expired")
